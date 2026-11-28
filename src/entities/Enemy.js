@@ -11,8 +11,11 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
 
     this.type = type;
     this.def = ENEMIES[type];
-    this.diff = scene.level.difficulty;
-    this.hp = this.def.hp + (this.diff.hpBonus || 0);
+    this.diff = Object.assign({}, scene.level.difficulty);
+    this.diff.enemySpeed *= ENEMY_BUFF.speed;
+    const boss = this.def.glow !== undefined;
+    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * (boss ? ENEMY_BUFF.bossHp : ENEMY_BUFF.mobHp));
+    this.burn = null;       // afterburn: { left, every, next }
     this.stunUntil = 0;
     this.heldUntil = 0;     // frozen or stunned until this time
     this.heldKind = null;   // 'ice' | 'stun'
@@ -23,6 +26,14 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   get collidesWithTiles() { return true; }
+
+  // Become a different kind of mob (used by mobs that reuse another's moves).
+  retype(type, texture) {
+    this.type = type;
+    this.def = ENEMIES[type];
+    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * ENEMY_BUFF.mobHp);
+    this.setTexture(texture);
+  }
 
   // Can't move or attack: frozen, stunned, or the whole world is stopped.
   isHeld(time = this.scene.time.now) {
@@ -55,9 +66,17 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.y = bottom - (this.body.offset.y + this.body.height - this.displayOriginY) - 1;
   }
 
-  hurt(damage, dir, knockback) {
+  // opts.quiet: afterburn ticks (small orange number, no knockback or sound).
+  hurt(damage, dir, knockback, opts = {}) {
     if (!this.active || this.dying) return;
     this.hp -= damage;
+    if (opts.quiet) {
+      this.scene.floatText(this.x + Phaser.Math.Between(-4, 4), this.y - this.height / 2, '-' + damage, 0xff8a3a);
+      this.setTintFill(0xff8a3a);
+      this.scene.time.delayedCall(60, () => this.restoreTint());
+      if (this.hp <= 0) this.die();
+      return;
+    }
     this.scene.floatText(this.x, this.y - this.height / 2, '-' + damage, 0xffe080);
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(80, () => this.restoreTint());
@@ -75,10 +94,41 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.body.setVelocity(dir * force, -Math.min(force * 0.5, 170));
   }
 
+  // Afterburn: `total` damage spread over 2 seconds. A new hit starts it over.
+  ignite(total) {
+    if (!this.active || this.dying || total <= 0) return;
+    const every = 2000 / total;
+    this.burn = { left: total, every, next: this.scene.time.now + every };
+  }
+
+  updateBurn(time) {
+    const b = this.burn;
+    if (!b || time < b.next) return;
+    b.next += b.every;
+    b.left--;
+    if (b.left <= 0) this.burn = null;
+    if (Math.random() < 0.6) this.scene.fx('fire', this.x, this.y, 2);
+    this.hurt(1, 0, 0, { quiet: true });
+  }
+
+  // A quick puff: a copy of the mob swells and fades (or confetti, with the
+  // trader's reward).
+  pop() {
+    const scene = this.scene;
+    if (hasReward('confetti')) {
+      scene.fx('confetti', this.x, this.y, 30);
+      Sfx.play('pop');
+      return;
+    }
+    const ghost = scene.add.image(this.x, this.y, this.texture.key).setFlipX(this.flipX).setDepth(this.depth).setTintFill(0xffffff);
+    scene.tweens.add({ targets: ghost, scale: 1.6, alpha: 0, duration: 220, onComplete: () => ghost.destroy() });
+  }
+
   die() {
     this.dying = true;
     Sfx.play('enemyDie');
     this.scene.cameras.main.shake(80, 0.004);
+    this.pop();
     this.scene.fx(this.def.fx || 'bone', this.x, this.y, 14);
     this.scene.addScore(this.def.score, this.x, this.y - 10);
     this.scene.dropLoot(this);
@@ -100,6 +150,8 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.destroy();
       return;
     }
+    if (!this.dying) this.updateBurn(time);
+    if (!this.active) return;
     if (this.caught) return;          // the tornado moves it
     if (this.stunIcon) {
       if (time >= this.heldUntil) {
@@ -129,10 +181,24 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
       this.restoreTint();
     }
     this.tick(time, delta);
+    this.walkFrames(time);
+  }
+
+  // Mobs with a single picture swap to a '_b' frame while they walk.
+  walkFrames(time) {
+    if (!this.active || this.anims.isPlaying) return;
+    const key = this.texture.key;
+    const base = key.endsWith('_b') ? key.slice(0, -2) : key;
+    if (!WALK_FRAMES.includes(base)) return;
+    const moving = Math.abs(this.body.velocity.x) > 5 && this.body.blocked.down;
+    const want = moving && Math.floor(time / 160) % 2 ? base + '_b' : base;
+    if (want !== key) this.setTexture(want);
   }
 
   tick() {}
 }
+
+const WALK_FRAMES = ['ogre1', 'guard1', 'aguard1', 'skel_idle', 'golemite1'];
 
 class Slime extends Enemy {
   constructor(scene, x, y) {
@@ -352,6 +418,20 @@ class Ninja extends Enemy {
     this.body.setSize(8, 14).setOffset(2, 1);
     this.nextThrow = scene.time.now + 800 + Math.random() * 600;
     this.poseUntil = 0;
+    this.frames = { stand: 'ninja1', air: 'ninja2', throw: 'ninja_throw', run: 'ninja_run' };
+  }
+
+  throwStar(dir) {
+    new Projectile(this.scene, this.x + dir * 6, this.y - 1, {
+      group: this.scene.enemyProjectiles,
+      texture: 'shuriken',
+      dir,
+      speed: this.def.starSpeed * this.diff.enemySpeed,
+      spin: 900,
+      damage: this.def.damage,
+      lifetime: 2000,
+    });
+    Sfx.play('throw');
   }
 
   tick(time) {
@@ -366,16 +446,7 @@ class Ninja extends Enemy {
     const awake = player.canBeTargeted() && dist < 260 && Math.abs(dy) < 80;
 
     if (awake && time > this.nextThrow && dist < d.range && Math.abs(dy) < 50) {
-      new Projectile(this.scene, this.x + dir * 6, this.y - 1, {
-        group: this.scene.enemyProjectiles,
-        texture: 'shuriken',
-        dir,
-        speed: d.starSpeed * this.diff.enemySpeed,
-        spin: 900,
-        damage: d.damage,
-        lifetime: 2000,
-      });
-      Sfx.play('throw');
+      this.throwStar(dir);
       this.nextThrow = time + d.throwRate * this.diff.fireRate;
       this.poseUntil = time + 220;
     }
@@ -402,14 +473,15 @@ class Ninja extends Enemy {
     }
     if (b.blocked.down || move !== 0) b.setVelocityX(move * d.speed * this.diff.enemySpeed);
 
+    const fr = this.frames;
     if (time < this.poseUntil) {
       this.anims.stop();
-      this.setTexture('ninja_throw');
+      this.setTexture(fr.throw);
     } else if (move !== 0 && b.blocked.down) {
-      this.play('ninja_run', true);
+      this.play(fr.run, true);
     } else {
       this.anims.stop();
-      this.setTexture(b.blocked.down ? 'ninja1' : 'ninja2');
+      this.setTexture(b.blocked.down ? fr.stand : fr.air);
     }
   }
 }

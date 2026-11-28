@@ -15,16 +15,16 @@ class PauseScene extends Phaser.Scene {
       ['DASH', 'DASH (YOU CAN\'T BE HURT WHILE DASHING)'],
       ['WPN', 'NEXT WEAPON, OR TAP A WEAPON ICON'],
       ['RUNES', 'TAP A RUNE ICON TO USE ITS POWER'],
-      ['RIDE', 'GET ON OR OFF THE PEGASUS'],
+      ['RIDE  II', 'PEGASUS ON/OFF      II  PAUSE (BOTTOM MIDDLE)'],
     ] : [
       ['ARROWS', 'MOVE, JUMP (AGAIN IN THE AIR), CROUCH'],
-      ['SPACE OR J', 'ATTACK          D  DASH'],
-      ['TAB', 'NEXT WEAPON     1-9, 0  WEAPON BY NUMBER'],
-      ['S F B A T M', 'SWORD FIRE BOW AXE THROWING-AXE BOMBS'],
-      ['R I N U L O', 'BOOM-ARANG / ICE EARTH AIR LIGHTNING VOID WAND'],
-      ['Q W E Z X', 'EARTH CRYSTAL SHADOW WATER ICE RUNES'],
-      ['C G H K', 'LIGHT UNDEAD TIME AIR RUNES'],
-      ['P', 'RIDE THE PEGASUS / HOP OFF'],
+      ['SPACE OR J', 'ATTACK     SHIFT  DASH     TAB  NEXT WEAPON'],
+      ['D S H A C W', 'DAGGER SWORD HAMMER AXE CLAWS SHOCK-WHIP'],
+      ['B F T M R', 'BOW FIRE-WAND THROWING-AXE BOMBS BOOM-ARANG'],
+      ['I N U L O', 'ICE EARTH AIR LIGHTNING VOID WAND'],
+      ['1 - 9', 'RUNES IN ORDER (EARTH, CRYSTAL, SHADOW...)'],
+      ['Q E Z X G K', 'RUNES TOO: EARTH SHADOW WATER ICE UNDEAD AIR'],
+      ['P     Y', 'RIDE THE PEGASUS      Y  SPAWN A MOB (SANDBOX)'],
     ];
     controls.forEach(([k, what], i) => {
       pixelText(this, 16, 40 + i * 13, k, { tint: 0xffcd3a });
@@ -37,6 +37,7 @@ class PauseScene extends Phaser.Scene {
     makeButton(this, W / 2, 174, 150, 18, 'RESUME', () => this.resume());
     this.shaderButton = makeButton(this, W / 2, 196, 150, 18, Shaders.label(), () => this.toggleShaders());
     makeButton(this, W / 2, 218, 150, 18, 'QUIT TO MENU', () => this.quit());
+    makeButton(this, W / 2 + 130, 174, 90, 18, 'BACK TO MAP', () => this.toMap());
     pixelText(this, W / 2, 238, InputMode.ipad ? '' : 'ESC RESUME   V SHADERS   Q QUIT', { origin: 0.5, tint: 0xaaaaaa });
     pixelText(this, W / 2, 252, 'YOUR SAVE IS KEPT. A HIGH SCORE GOES ON THE LEADERBOARD.', { origin: 0.5, tint: 0x7a7a8a });
 
@@ -53,6 +54,25 @@ class PauseScene extends Phaser.Scene {
     this.scene.stop();
   }
 
+  // Leave the level and go back to the story map (progress is kept).
+  toMap() {
+    if (this.done) return;
+    this.done = true;
+    const s = this.registry.get('state');
+    const start = this.registry.get('levelStart');
+    if (start) {
+      const keep = GameState.clone(start);
+      keep.time = s.time;
+      keep.inBonus = false;
+      this.registry.set('state', keep);
+    }
+    this.registry.set('checkpoint', null);
+    this.scene.stop('UIScene');
+    this.scene.stop('TouchScene');
+    this.scene.stop('GameScene');
+    this.scene.start(s.sandbox ? 'SandboxScene' : 'MapScene');
+  }
+
   toggleShaders() {
     Shaders.toggle();
     Shaders.apply(this.scene.get('GameScene'));
@@ -67,7 +87,9 @@ class PauseScene extends Phaser.Scene {
     this.scene.stop('UIScene');
     this.scene.stop('TouchScene');
     this.scene.stop('GameScene');
-    if (Leaderboard.qualifies(s.score)) {
+    if (s.sandbox) {
+      this.scene.start('SandboxScene');
+    } else if (Leaderboard.qualifies(s.score)) {
       this.scene.start('NameEntryScene', {
         score: s.score, level: s.level + 1, time: s.time,
         result: s.inBonus ? 'BONUS' : 'LEVEL ' + (s.level + 1), title: 'RUN OVER',

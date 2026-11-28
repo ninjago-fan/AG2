@@ -21,6 +21,9 @@ const GameState = {
       inBonus: false,
       time: 0,              // ms played this run (for the leaderboard)
       seenStory: [],        // levels whose cutscene has played this run
+      unlocked: 0,          // furthest level you may play (index into LEVELS)
+      completed: [],        // levels you have finished at least once
+      sandbox: false,       // sandbox runs are never saved
     };
   },
 
@@ -43,12 +46,48 @@ const GameState = {
     b.speed += up.speed * 10;
     b.haste += up.haste * 0.1;
     b.haste = Math.min(b.haste, 0.5);
+    if (hasReward('damage')) b.power += 10;
     return b;
   },
 
-  weaponLevel(state, key) { return state.weaponLevels[key] || 1; },
+  // Level (0-5) of one FORGE upgrade track of a weapon.
+  wup(state, key, track) {
+    const l = state.weaponLevels[key];
+    return (l && l[track]) || 0;
+  },
+
+  setWup(state, key, track, level) {
+    const l = state.weaponLevels[key] || (state.weaponLevels[key] = { dmg: 0, aoe: 0, burn: 0, special: 0 });
+    l[track] = level;
+  },
+
+  // Total upgrade levels of a weapon (shown on the HUD).
+  weaponLevel(state, key) {
+    return TRACK_ORDER.reduce((n, t) => n + this.wup(state, key, t), 0);
+  },
 
   maxJumps(state) { return 2 + state.upgrades.jumps; },
+
+  // A sandbox run: everything owned and maxed out, lots of gold.
+  sandbox(level) {
+    const s = this.fresh();
+    s.sandbox = true;
+    s.level = level;
+    s.unlocked = LEVELS.length - 1;
+    s.owned = WEAPON_ORDER.slice();
+    s.weapon = 'sword';
+    WEAPON_ORDER.forEach(w => TRACK_ORDER.forEach(t => this.setWup(s, w, t, FORGE.maxLevel)));
+    UPGRADE_ORDER.forEach(k => { s.upgrades[k] = UPGRADES[k].max; });
+    s.maxHp = s.hp = 25;
+    s.gold = 999999;
+    s.armor = 'diamond';
+    s.runes = RUNE_ORDER.slice();
+    s.bonusDone = true;
+    s.seenStory = LEVELS.map((l, i) => i);
+    s.sbPets = PET_ORDER.slice(0, 4);
+    s.god = true;
+    return s;
+  },
 
   dashCooldown(state) { return PLAYER_CFG.dashCooldown - 200 * state.upgrades.dash; },
 
@@ -87,7 +126,10 @@ const SaveManager = {
       bonusDone: state.bonusDone,
       time: Math.round(state.time),
       seenStory: state.seenStory.slice(),
+      unlocked: state.unlocked,
+      completed: state.completed.slice(),
     };
+    if (state.sandbox) return true;
     try {
       localStorage.setItem(this.KEY, JSON.stringify(data));
       return true;
@@ -115,7 +157,10 @@ const SaveManager = {
         s.upgrades[k] = Phaser.Math.Clamp(n, 0, UPGRADES[k].max);
       });
       Object.entries(d.weaponLevels || {}).forEach(([k, n]) => {
-        if (WEAPONS[k]) s.weaponLevels[k] = Phaser.Math.Clamp(n | 0, 1, FORGE.maxLevel);
+        if (!WEAPONS[k]) return;
+        // Old saves stored one forge level (1-4): it becomes the damage track.
+        if (typeof n === 'number') n = { dmg: n - 1 };
+        TRACK_ORDER.forEach(t => GameState.setWup(s, k, t, Phaser.Math.Clamp((n && n[t]) | 0, 0, FORGE.maxLevel)));
       });
       s.level = d.level;
       s.maxHp = s.hp = Math.max(1, d.maxHp | 0);
@@ -128,6 +173,9 @@ const SaveManager = {
       s.bonusDone = !!d.bonusDone;
       s.time = Math.max(0, Number(d.time) || 0);
       s.seenStory = (Array.isArray(d.seenStory) ? d.seenStory : []).filter(n => typeof n === 'number');
+      s.unlocked = Phaser.Math.Clamp(typeof d.unlocked === 'number' ? d.unlocked : d.level, 0, LEVELS.length - 1);
+      s.completed = Array.isArray(d.completed) ? d.completed.filter(n => typeof n === 'number')
+        : Array.from({ length: s.unlocked }, (v, i) => i);
       return s;
     } catch (e) {
       return null;
@@ -167,11 +215,24 @@ const Profile = {
     const acc = {};
     ACCESSORY_SLOTS.forEach(s => { acc[s] = d.accessories && ACCESSORIES[s][d.accessories[s]] ? d.accessories[s] : 'none'; });
     const pets = (Array.isArray(d.pets) ? d.pets : []).filter(k => PETS[k]);
+    // Saved skins (WARDROBE > SAVE SKIN) become skins of their own.
+    const savedSkins = (Array.isArray(d.savedSkins) ? d.savedSkins : [])
+      .filter(k => k && typeof k.id === 'string' && typeof k.name === 'string' && k.colors);
+    savedSkins.forEach(k => { SKINS[k.id] = { name: k.name, colors: k.colors, saved: true, accessories: k.accessories }; });
+    if (d.customColors) SKINS.custom.colors = d.customColors;
+    let active = Array.isArray(d.activePets) ? d.activePets.filter(k => pets.includes(k)) : (pets.includes(d.pet) ? [d.pet] : []);
+    const codes = (Array.isArray(d.codes) ? d.codes : []).filter(c => TRADER_CODES.some(t => t.id === c));
     this.data = {
       skin: SKINS[d.skin] ? d.skin : 'classic',
       accessories: acc,
       pets,
-      pet: pets.includes(d.pet) ? d.pet : null,
+      activePets: active,
+      savedSkins,
+      customColors: d.customColors || null,
+      codes,
+      rewardsOff: Array.isArray(d.rewardsOff) ? d.rewardsOff : [],
+      musicVol: typeof d.musicVol === 'number' ? Phaser.Math.Clamp(d.musicVol, 0, 10) : 7,
+      sfxVol: typeof d.sfxVol === 'number' ? Phaser.Math.Clamp(d.sfxVol, 0, 10) : 7,
       pegasus: !!d.pegasus,
       shaders: d.shaders !== false,
       controls: d.controls === 'ipad' ? 'ipad' : 'computer',
@@ -184,6 +245,25 @@ const Profile = {
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.get())); } catch (e) { /* ignore */ }
   },
+
+  // How many pets can come along at once.
+  petSlots() { return PET_SLOTS + (hasReward('pets') ? 2 : 0); },
+};
+
+// Pets for the current run. A sandbox run lends you every pet without
+// touching the pets you really own.
+const Pets = {
+  sandbox(state) { return state && state.sandbox; },
+  owned(state) { return this.sandbox(state) ? PET_ORDER.slice() : Profile.get().pets; },
+  active(state) {
+    const list = this.sandbox(state) ? state.sbPets : Profile.get().activePets;
+    return list.slice(0, Profile.petSlots());
+  },
+  setActive(state, list) {
+    if (this.sandbox(state)) state.sbPets = list;
+    else Profile.get().activePets = list;
+  },
+  hasPegasus(state) { return this.sandbox(state) || Profile.get().pegasus; },
 };
 
 // Best runs on this computer. Entries: { name, score, level, time, result, date }.

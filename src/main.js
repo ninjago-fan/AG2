@@ -20,6 +20,7 @@ const config = {
   scene: [
     BootScene, DeviceScene, MenuScene, WardrobeScene, DailyScene, CutsceneScene,
     GameScene, UIScene, TouchScene, PauseScene, ShopScene, WinScene, NameEntryScene, LeaderboardScene,
+    MapScene, TraderScene, SettingsScene, SandboxScene,
   ],
 };
 

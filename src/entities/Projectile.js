@@ -31,6 +31,8 @@ class Projectile extends Phaser.Physics.Arcade.Image {
     this.pierce = !!opts.pierce;
     this.hitsLow = !!opts.hitsLow;
     this.homing = opts.homing || null;
+    this.seekPlayer = !!opts.seekPlayer;   // enemy shot that follows the player
+    this.weaponKey = opts.weaponKey || null;   // the player's weapon that fired it (for upgrades)
     this.freeze = opts.freeze || 0;
     this.ghost = !!opts.ghost;
     this.collects = !!opts.collects;
@@ -62,6 +64,7 @@ class Projectile extends Phaser.Physics.Arcade.Image {
       return;
     }
     if (this.homing) this.steer(delta);
+    else if (this.seekPlayer) this.steerTo(this.scene.player, delta, 2.2);
     if (this.spin) this.angle += this.spin * delta / 1000;
     if (this.rotateToVelocity) this.rotation = Math.atan2(this.body.velocity.y, this.body.velocity.x);
     if (this.trail) this.scene.fx(this.trail, this.x - this.dir * 3, this.y, 1);
@@ -87,6 +90,16 @@ class Projectile extends Phaser.Physics.Arcade.Image {
       this.clearTint();
     }
     return false;
+  }
+
+  steerTo(target, delta, rate) {
+    if (!target || target.dead) return;
+    const v = this.body.velocity;
+    const speed = v.length() || 150;
+    const want = Math.atan2(target.body.center.y - this.y, target.x - this.x);
+    const cur = Math.atan2(v.y, v.x);
+    const a = cur + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(want - cur), -rate * delta / 1000, rate * delta / 1000);
+    this.body.setVelocity(Math.cos(a) * speed, Math.sin(a) * speed);
   }
 
   // Turn toward the target, keeping the same speed.
@@ -128,6 +141,7 @@ class Bomb extends Phaser.Physics.Arcade.Image {
     scene.bombs.add(this);
 
     this.weapon = weapon;
+    this.weaponKey = weapon.key;
     this.damage = damage;
     this.explodeAt = scene.time.now + weapon.fuse;
     this.setDepth(8);
@@ -153,7 +167,9 @@ class Bomb extends Phaser.Physics.Arcade.Image {
   explode() {
     if (!this.active) return;
     const w = this.weapon;
-    this.scene.explode(this.x, this.y, w.radius, this.damage, w.knockback);
+    const scene = this.scene;
+    scene.explode(this.x, this.y, w.radius + (this.mini ? -14 : FORGE.aoeRadius(GameState.wup(scene.state, 'bombs', 'aoe'))), this.damage, w.knockback, this.weaponKey);
+    if (!this.mini) scene.chainReaction(this.x, this.y, this.damage);
     this.destroy();
   }
 }
@@ -165,7 +181,7 @@ class Boomerang extends Projectile {
     super(scene, x, y, {
       group: scene.playerProjectiles, texture: weapon.projectile, dir: vx < 0 ? -1 : 1,
       vx, vy, spin: 1100, pierce: true, ghost: true, collects: true,
-      damage, knockback: weapon.knockback, lifetime: weapon.lifetime,
+      damage, knockback: weapon.knockback, lifetime: weapon.lifetime, weaponKey: weapon.key,
     });
     this.startX = x;
     this.startY = y;
@@ -222,6 +238,7 @@ class Tornado extends Phaser.Physics.Arcade.Sprite {
     this.body.setVelocityX(dir * weapon.speed);
     this.dir = dir;
     this.damage = damage;
+    this.weaponKey = weapon.key;
     this.endAt = scene.time.now + weapon.lifetime;
     this.carried = [];        // enemies swirling inside
     this.shots = [];          // enemy shots swirling inside
@@ -293,6 +310,7 @@ class Tornado extends Phaser.Physics.Arcade.Sprite {
       e.angle = 0;
       if (e.collidesWithTiles) e.body.setAllowGravity(true);
       e.hurt(this.damage, this.dir, 0);
+      scene.onWeaponHit(e, this.weaponKey, this.damage, this.dir);
       if (!e.active || e.dying) return;
       e.body.setVelocity(this.dir * Phaser.Math.Between(240, 320), -Phaser.Math.Between(300, 380));
       e.stunUntil = time + 1500;

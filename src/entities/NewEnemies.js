@@ -172,14 +172,14 @@ class AlienGuard extends Enemy {
 
   get facing() { return this.flipX ? -1 : 1; }
 
-  hurt(damage, dir, knockback) {
+  hurt(damage, dir, knockback, opts) {
     // A hit travelling toward the guard's face lands on the shield.
     if (dir === -this.facing && !this.isHeld()) {
       damage = Math.max(1, Math.floor(damage / 2));
       knockback *= 0.3;
       this.scene.fx('spark', this.x + this.facing * 6, this.y, 4);
     }
-    super.hurt(damage, dir, knockback);
+    super.hurt(damage, dir, knockback, opts);
   }
 
   tick(time) {

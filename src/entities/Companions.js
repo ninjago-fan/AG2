@@ -64,17 +64,30 @@ class Pegasus extends Phaser.GameObjects.Sprite {
 //   coconut - walks behind you and lobs coconuts
 //   phoenix - flies above you and shoots little fireballs
 //   rhino   - runs behind you and charges at mobs that come close
+//   spider  - shoots sonic waves that go through mobs
+//   snake   - spits water that knocks mobs back
+//   unicorn - heals you
+//   turtle  - puts a shield bubble around you
+//   weasel  - zooms into mobs (like the rhino, but quicker)
+//   eel     - zaps a mob, and the zap jumps to two more
+//   lizard  - fires laser beams
+// Up to four pets come along (six with the trader's reward). `slot` spaces
+// them out so they don't stand on top of each other.
+const FLYING_PETS = ['phoenix', 'eel'];
+
 class Pet extends Phaser.GameObjects.Sprite {
-  constructor(scene, x, y, kind) {
+  constructor(scene, x, y, kind, slot = 0) {
     super(scene, x, y, PETS[kind].texture);
     scene.add.existing(this);
     this.kind = kind;
     this.def = PETS[kind];
+    this.slot = slot;
     this.setDepth(9);
-    this.nextAct = scene.time.now + 1000;
+    this.nextAct = scene.time.now + 1000 + slot * 250;
     this.charge = null;
-    this.t = 0;
+    this.t = slot;
     if (kind === 'phoenix') this.play('phoenix_fly');
+    if (this.def.anim) this.play(this.def.anim + '_anim');
   }
 
   get player() { return this.scene.player; }
@@ -83,19 +96,24 @@ class Pet extends Phaser.GameObjects.Sprite {
     const scene = this.scene;
     const pl = this.player;
     this.t += delta / 1000;
-    if (this.kind === 'phoenix') {
-      const tx = pl.x - pl.facing * 10;
-      const ty = pl.y - 30 + Math.sin(this.t * 4) * 3;
+    const gap = this.slot * 13;
+    if (FLYING_PETS.includes(this.kind)) {
+      const tx = pl.x - pl.facing * (10 + gap);
+      const ty = pl.y - 30 - (this.kind === 'eel' ? 6 : 0) + Math.sin(this.t * 4) * 3;
       this.follow(tx, ty, delta, 0.006);
       this.setFlipX(pl.facing < 0);
     } else if (this.charge) {
       this.updateCharge(time, delta);
       return;
     } else {
-      const tx = pl.x - pl.facing * (this.kind === 'rhino' ? 26 : 18);
+      const tx = pl.x - pl.facing * ((this.kind === 'rhino' ? 26 : 18) + gap);
       this.follow(tx, this.groundY(tx), delta, 0.005);
       this.setFlipX(pl.x < this.x);
-      if (this.kind === 'rhino') {
+      if (this.def.anim) {
+        const moving = Math.abs(tx - this.x) > 3;
+        if (moving && !this.anims.isPlaying) this.play(this.def.anim + '_anim');
+        else if (!moving && this.anims.isPlaying) this.anims.stop();
+      } else if (this.kind === 'rhino') {
         const moving = Math.abs(tx - this.x) > 3;
         if (moving && !this.anims.isPlaying) this.play('rhino_run');
         else if (!moving && this.anims.isPlaying) this.anims.stop();
@@ -127,10 +145,84 @@ class Pet extends Phaser.GameObjects.Sprite {
 
   act(time) {
     const d = this.def;
-    const target = this.scene.nearestEnemy(this.x, this.y, d.range);
+    const scene = this.scene;
+    const pl = this.player;
+    // Helpers that don't need a target.
+    if (this.kind === 'unicorn') {
+      this.nextAct = time + d.every;
+      const s = scene.state;
+      if (s.hp < s.maxHp) {
+        s.hp++;
+        scene.floatText(pl.x, pl.y - 16, '+1 HP', 0x80ff80);
+        scene.fx('gold', this.x, this.y - 6, 10);
+        Sfx.play('heal');
+      }
+      return;
+    }
+    if (this.kind === 'turtle') {
+      this.nextAct = time + d.every;
+      pl.shieldUntil = Math.max(pl.shieldUntil, time + 3000);
+      scene.fx('crystal', pl.x, pl.y, 10);
+      Sfx.play('shield');
+      return;
+    }
+    const target = scene.nearestEnemy(this.x, this.y, d.range);
     if (!target) return;
     this.nextAct = time + d.every;
-    const scene = this.scene;
+    const aim = (speed) => {
+      const a = Math.atan2(target.body.center.y - this.y, target.x - this.x);
+      return { dir: Math.cos(a) < 0 ? -1 : 1, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed };
+    };
+    this.setFlipX(target.x < this.x);
+    if (this.kind === 'spider') {
+      new Projectile(scene, this.x, this.y, Object.assign({
+        group: scene.playerProjectiles, texture: 'sonic_ring', pierce: true, damage: d.damage, knockback: 60,
+        lifetime: 1100, fromPet: true,
+      }, aim(200)));
+      Sfx.play('wave');
+      return;
+    }
+    if (this.kind === 'snake') {
+      new Projectile(scene, this.x, this.y, Object.assign({
+        group: scene.playerProjectiles, texture: 'water_ball', damage: d.damage, knockback: 260, trail: 'water',
+        lifetime: 1100, fromPet: true,
+      }, aim(220)));
+      Sfx.play('wave');
+      return;
+    }
+    if (this.kind === 'lizard') {
+      new Projectile(scene, this.x, this.y, Object.assign({
+        group: scene.playerProjectiles, texture: 'laser_beam', pierce: true, damage: d.damage, knockback: 60,
+        lifetime: 900, fromPet: true, rotate: true,
+      }, aim(340))).setTint(0x80ff80);
+      Sfx.play('laser');
+      return;
+    }
+    if (this.kind === 'eel') {
+      const g = scene.add.graphics().setDepth(18);
+      let from = { x: this.x, y: this.y };
+      const hit = [target];
+      scene.enemies.getChildren().filter(e => e !== target && e.active && !e.dying && !e.disguised && !(e.isBoss && !e.awake)
+        && Phaser.Math.Distance.Between(target.x, target.y, e.x, e.y) < 90).slice(0, 2).forEach(e => hit.push(e));
+      hit.forEach(e => {
+        scene.drawBolt(g, from, { x: e.x, y: e.y });
+        e.hurt(d.damage, e.x < from.x ? -1 : 1, 40);
+        scene.fx('zap', e.x, e.y, 6);
+        from = { x: e.x, y: e.y };
+      });
+      scene.trackDaily('petHit');
+      Sfx.play('zap');
+      scene.tweens.add({ targets: g, alpha: 0, duration: 200, onComplete: () => g.destroy() });
+      return;
+    }
+    if (this.kind === 'weasel') {
+      if (Math.abs(target.x - this.x) < 200) {
+        this.charge = { target, dir: target.x < this.x ? -1 : 1, until: time + 450, hit: false, speed: 380 };
+        scene.fx('smoke', this.x, this.y, 6);
+        Sfx.play('wind');
+      }
+      return;
+    }
     if (this.kind === 'coconut') {
       // Lob a coconut that lands on the target.
       const t = 0.7, g = 600;
@@ -165,7 +257,7 @@ class Pet extends Phaser.GameObjects.Sprite {
 
   updateCharge(time, delta) {
     const c = this.charge;
-    this.x += c.dir * 260 * delta / 1000;
+    this.x += c.dir * (c.speed || 260) * delta / 1000;
     const ground = this.groundY(this.x);
     if (Math.abs(ground - this.y) < 30) this.y = ground;
     if (Math.random() < 0.5) this.scene.fx('smoke', this.x - c.dir * 6, this.y + 4, 1);
@@ -183,7 +275,7 @@ class Pet extends Phaser.GameObjects.Sprite {
     if (time > c.until || c.hit) {
       this.charge = null;
       this.anims.stop();
-      this.setTexture('pet_rhino1');
+      this.setTexture(this.def.texture);
     }
   }
 }

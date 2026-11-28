@@ -17,11 +17,23 @@ class TouchScene extends Phaser.Scene {
       ['dash', 448, 184, 16, 'DASH'],
       ['nextWeapon', 352, 254, 13, 'WPN'],
     ];
-    if (profile.pegasus) buttons.push(['pegasus', 400, 198, 15, 'RIDE']);
+    const state = this.registry.get('state');
+    if (Pets.hasPegasus(state)) buttons.push(['pegasus', 400, 198, 15, 'RIDE']);
+    if (state && state.sandbox) buttons.push(['spawn', 352, 214, 13, 'MOB']);
     buttons.forEach(([action, x, y, r, label]) => this.makeButton(action, x, y, r, label));
 
-    const pause = makeButton(this, W / 2, H - 12, 34, 16, 'II', () => this.controls && this.controls.press('pause'), { alpha: 0.4 });
-    pause.box.on('pointerup', () => this.controls && this.controls.release('pause'));
+    // Pause: a big round button at the bottom middle of the screen.
+    const pause = this.add.circle(W / 2, H - 20, 16, 0xffffff, 0.2).setStrokeStyle(2, 0xffffff, 0.7);
+    this.add.rectangle(W / 2 - 4, H - 20, 3, 12, 0xffffff, 0.9);
+    this.add.rectangle(W / 2 + 4, H - 20, 3, 12, 0xffffff, 0.9);
+    pause.setInteractive(new Phaser.Geom.Circle(16, 16, 22), Phaser.Geom.Circle.Contains);
+    pause.on('pointerdown', () => {
+      Sfx.unlock();
+      pause.setFillStyle(0xffffff, 0.45);
+      this.time.delayedCall(120, () => pause.setFillStyle(0xffffff, 0.2));
+      const gs = this.scene.get('GameScene');
+      if (gs && gs.scene.isActive()) gs.pauseGame();
+    });
   }
 
   get controls() {

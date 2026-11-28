@@ -16,7 +16,7 @@ class MenuScene extends Phaser.Scene {
     const tex = ensurePlayerTextures(this, Profile.get().skin, null);
     this.add.sprite(60, 214, tex + '_idle').play(tex + '_run');
     const p = Profile.get();
-    if (p.pet) this.add.sprite(36, 218, PETS[p.pet].texture);
+    p.activePets.forEach((k, i) => this.add.sprite(36 - i * 18, 218, PETS[k].texture));
     this.add.sprite(400, 220, 'slime1').play('slime_move');
     this.add.sprite(360, 219, 'crab1').play('crab_walk');
     const bat = this.add.sprite(330, 120, 'bat1').play('bat_fly');
@@ -30,38 +30,19 @@ class MenuScene extends Phaser.Scene {
     this.save = SaveManager.load();
     this.options = [];
     if (this.save) {
+      const st = storyOf(this.save.unlocked);
       this.options.push({
         label: 'CONTINUE',
-        sub: `LEVEL ${this.save.level + 1}  SCORE ${this.save.score}  GOLD ${this.save.gold}  TIME ${formatTime(this.save.time)}`,
+        sub: `${st.name} ${levelLabel(this.save.unlocked)}  GOLD ${this.save.gold}  TIME ${formatTime(this.save.time)}`,
         action: () => this.startGame(this.save),
       });
     }
-    this.options.push({ label: 'NEW GAME', action: () => this.startGame(GameState.fresh()) });
-    this.options.push({ label: 'WARDROBE', sub: 'PICK A SKIN, HAT, NECKLACE, FACE ITEM AND BELT', action: () => this.scene.start('WardrobeScene') });
+    this.options.push({ label: 'NEW GAME', sub: this.save ? 'STARTS OVER FROM THE FIRST STORY' : '', action: () => this.startGame(GameState.fresh()) });
+    this.options.push({ label: 'SANDBOX', sub: 'EVERYTHING UNLOCKED - PLAY ANY LEVEL', action: () => { this.registry.set('state', null); this.scene.start('SandboxScene'); } });
+    this.options.push({ label: 'WARDROBE', sub: 'MAKE, SAVE AND NAME YOUR OWN SKINS', action: () => this.scene.start('WardrobeScene') });
     this.options.push({ label: 'DAILY TASKS', sub: `JUST FOR FUN - STARS: ${p.stars}`, action: () => this.scene.start('DailyScene') });
     this.options.push({ label: 'LEADERBOARD', action: () => this.scene.start('LeaderboardScene') });
-    this.shaderOption = {
-      label: Shaders.label(),
-      instant: true,
-      sub: Shaders.supported(this.game) ? 'CRT SCANLINES AND GLOW (V IN GAME)' : 'NEEDS WEBGL',
-      action: () => {
-        Shaders.toggle();
-        Shaders.apply(this);
-        this.shaderOption.label = Shaders.label();
-      },
-    };
-    this.options.push(this.shaderOption);
-    this.controlsOption = {
-      label: this.controlsLabel(),
-      instant: true,
-      sub: 'IPAD: TOUCH BUTTONS. COMPUTER: KEYBOARD.',
-      action: () => {
-        InputMode.set(InputMode.ipad ? 'computer' : 'ipad');
-        this.controlsOption.label = this.controlsLabel();
-        this.help.setText(this.helpText());
-      },
-    };
-    this.options.push(this.controlsOption);
+    this.options.push({ label: 'SETTINGS', sub: 'VOLUME, SHADERS, CONTROLS, TRADER REWARDS', action: () => this.scene.start('SettingsScene') });
 
     this.optionTexts = this.options.map((o, i) => pixelText(this, W / 2, 84 + i * 15, o.label, { scale: 1, origin: 0.5 }));
     // Each option can be clicked or tapped.
@@ -100,7 +81,7 @@ class MenuScene extends Phaser.Scene {
 
   helpText() {
     return InputMode.ipad ? 'TOUCH BUTTONS: ARROWS, JUMP, HIT, DASH. TAP ICONS FOR WEAPONS AND RUNES'
-      : 'ARROWS MOVE  SPACE ATTACK  D DASH  P PEGASUS  ESC PAUSE';
+      : 'ARROWS MOVE  SPACE ATTACK  SHIFT DASH  P PEGASUS  ESC PAUSE';
   }
 
   move(d) {
@@ -139,7 +120,7 @@ class MenuScene extends Phaser.Scene {
   startGame(state) {
     this.registry.set('state', GameState.clone(state));
     this.registry.set('checkpoint', null);
-    startLevel(this);
+    this.scene.start('MapScene');
   }
 
   update(time) {

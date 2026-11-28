@@ -36,8 +36,9 @@ class GameScene extends Phaser.Scene {
     this.bonusEndsAt = 0;
     this.msgAt = 0;
     this.nextSparkle = 0;
-    this.pet = null;
+    this.pets = [];
     this.pegasus = null;
+    this.darkUntil = 0;
     this.registry.set('boss', null);
 
     this.createBackground();
@@ -55,6 +56,8 @@ class GameScene extends Phaser.Scene {
     this.createCompanions();
     this.createColliders();
     this.voidRing = this.add.circle(0, 0, 30, 0x6a2aa8, 0.12).setStrokeStyle(1, 0xb44cff, 0.9).setDepth(9).setVisible(false);
+    this.darkness = this.add.image(0, 0, 'darkness').setScrollFactor(0).setDepth(89).setVisible(false);
+    this.setupPeeks();
     this.timeTint = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x6050ff, 0.12)
       .setOrigin(0).setScrollFactor(0).setDepth(90).setVisible(false);
 
@@ -87,7 +90,8 @@ class GameScene extends Phaser.Scene {
 
     if (this.inBonus) this.banner('BONUS LEVEL', `GRAB ALL YOU CAN IN ${this.level.timeLimit} SECONDS`, 1800);
     else if (this.checkpoint) this.banner('TRY AGAIN!', this.boss ? this.boss.def.name : '', 1200);
-    else this.banner(`LEVEL ${this.levelIndex + 1}`, this.level.name.toUpperCase(), 1800);
+    else this.banner(levelLabel(this.levelIndex), this.level.name.toUpperCase(), 1800);
+    if (this.state.sandbox) this.toast('SANDBOX', InputMode.ipad ? 'TAP MOB TO SPAWN A MOB' : 'PRESS Y TO SPAWN A MOB');
   }
 
   // ---------------------------------------------------------------- setup
@@ -151,6 +155,10 @@ class GameScene extends Phaser.Scene {
       ghost: make([0x9adfa0, 0xe8fff0], floaty),
       glitch: make([0xff3ad0, 0x00e0ff, 0x1a1c2c], { gravityY: 0, lifespan: { min: 120, max: 300 } }),
       zap: make([0xfff2a0, 0xffffff, 0xffcd3a], { speed: { min: 60, max: 200 }, gravityY: 0, lifespan: { min: 100, max: 220 } }),
+      amethyst: make([0xb44cff, 0xe0b0ff, 0x6a2aa8]),
+      confetti: make([0xe43b44, 0xffcd3a, 0x4fc24a, 0x4dd2ff, 0xff5a8a, 0xb44cff, 0xffffff], {
+        speed: { min: 60, max: 200 }, gravityY: 260, lifespan: { min: 600, max: 1100 }, scale: { start: 1.2, end: 0.6 },
+      }),
     };
   }
 
@@ -235,7 +243,8 @@ class GameScene extends Phaser.Scene {
             Shaders.glow(this.portal, 0xb44cff, 4);
           }
         } else if (WEAPON_CHARS[ch]) {
-          new Pickup(this, x, cy, 'weapon', { weapon: WEAPON_CHARS[ch] });
+          // Weapons are only sold in the shop now: a gem waits here instead.
+          new Pickup(this, x, cy, 'gem');
         }
       });
     });
@@ -250,10 +259,9 @@ class GameScene extends Phaser.Scene {
 
   // Your pet and the pegasus (both bought in the shop) come along.
   createCompanions() {
-    const p = Profile.get();
     const { x, y } = this.spawnPoint;
-    if (p.pet) this.pet = new Pet(this, x - 16, y, p.pet);
-    if (p.pegasus) this.pegasus = new Pegasus(this, x - 26, y - 34);
+    this.pets = Pets.active(this.state).map((k, i) => new Pet(this, x - 16 - i * 12, y, k, i));
+    if (Pets.hasPegasus(this.state)) this.pegasus = new Pegasus(this, x - 26, y - 34);
   }
 
   createColliders() {
@@ -307,8 +315,10 @@ class GameScene extends Phaser.Scene {
   }
 
   projectileHit(proj, e) {
+    e.lastHitBy = proj.weaponKey;
     e.hurt(proj.damage, proj.dir, proj.knockback);
     if (proj.fromPet) this.trackDaily('petHit');
+    if (proj.weaponKey) this.onWeaponHit(e, proj.weaponKey, proj.damage, proj.dir);
     if (proj.freeze && e.active && !e.dying) {
       e.immobilize(proj.freeze, 'ice');
       this.fx('ice', e.x, e.y, 8);
@@ -393,14 +403,18 @@ class GameScene extends Phaser.Scene {
       this.updateWeaponKeys();
       this.updatePowers(time);
       if (c.pressed('pegasus')) this.togglePegasus(time);
+      if (c.pressed('spawn')) this.sandboxSpawn();
     }
 
     this.player.update(time, c);
+    this.updateDashAttack();
     this.updateMelee(time);
     this.updateVoid(time);
     this.tornadoes.slice().forEach(t => t.update(time, delta));
     if (this.pegasus) this.pegasus.update(time, delta);
-    if (this.pet) this.pet.update(time, delta);
+    this.pets.forEach(pet => pet.update(time, delta));
+    this.updateDarkness(time);
+    this.updatePeeks(time);
     this.updateCamera();
     this.updateSecrets(time);
     this.updateBossTrigger(time);
@@ -410,6 +424,7 @@ class GameScene extends Phaser.Scene {
       if (!this.bonusEndsAt) this.bonusEndsAt = time + this.level.timeLimit * 1000;
       if (time > this.bonusEndsAt) this.finishBonus(false);
     }
+    if (!this.dead && this.player.body.blocked.down) this.lastSafe = { x: this.player.x, y: this.player.y };
     if (!this.dead && this.player.body.top > this.worldH) this.killPlayer();
   }
 
@@ -588,7 +603,7 @@ class GameScene extends Phaser.Scene {
     const view = this.cameras.main.worldView;
     let best = null, bestD = range;
     this.enemies.getChildren().forEach(e => {
-      if (!e.active || e.dying || e.caught || (e.isBoss && (!e.awake || e.untouchable))) return;
+      if (!e.active || e.dying || e.caught || e.disguised || (e.isBoss && (!e.awake || e.untouchable))) return;
       if (e.x < view.left - 8 || e.x > view.right + 8) return;
       const d = Phaser.Math.Distance.Between(x, y, e.x, e.y);
       if (d < bestD) {
@@ -602,7 +617,9 @@ class GameScene extends Phaser.Scene {
   startMelee(weapon, damage) {
     if (this.melee && this.melee.slash.active) this.melee.slash.destroy();
     const slash = this.add.image(0, 0, 'slash').setDepth(11).setTint(weapon.slashTint);
-    slash.setScale(weapon.reach / 16, weapon.height / 16);
+    const grow = 1 + 0.15 * GameState.wup(this.state, weapon.key, 'aoe');
+    slash.setScale(weapon.reach * grow / 16, weapon.height * grow / 16);
+    this.meleeExtras(weapon, damage);
     this.tweens.add({ targets: slash, alpha: 0, duration: weapon.duration + 80, onComplete: () => slash.destroy() });
     this.melee = { weapon, damage, until: this.time.now + weapon.duration, hit: new Set(), slash };
     this.updateMelee(this.time.now);
@@ -615,7 +632,10 @@ class GameScene extends Phaser.Scene {
     const b = this.player.body;
     const f = this.player.facing;
     const cy = this.player.riding ? b.top + 8 : b.center.y;
-    const rect = new Phaser.Geom.Rectangle(f > 0 ? b.right - 2 : b.left - w.reach + 2, cy - w.height / 2, w.reach, w.height);
+    // AREA OF EFFECT makes melee swings bigger.
+    const grow = 1 + 0.15 * GameState.wup(this.state, w.key, 'aoe');
+    const reach = w.reach * grow, height = w.height * grow;
+    const rect = new Phaser.Geom.Rectangle(f > 0 ? b.right - 2 : b.left - reach + 2, cy - height / 2, reach, height);
     if (m.slash.active) {
       m.slash.setPosition(rect.centerX, rect.centerY).setFlipX(f < 0);
     }
@@ -630,11 +650,14 @@ class GameScene extends Phaser.Scene {
     this.enemies.getChildren().slice().forEach(e => {
       if (!e.active || e.dying || e.caught || m.hit.has(e) || !overlaps(e)) return;
       m.hit.add(e);
+      e.lastHitBy = w.key;
       e.hurt(m.damage, f, w.knockback);
+      this.onWeaponHit(e, w.key, m.damage, f);
       if (w.shake) this.cameras.main.shake(110, 0.008);
-      // The hammer sometimes stuns.
-      if (w.stunChance && e.active && !e.dying && !(e.isBoss && !e.awake) && Math.random() < w.stunChance) {
-        e.immobilize(w.stunTime, 'stun');
+      // The hammer sometimes stuns (more often with its STUN upgrade).
+      const stunLv = w.key === 'hammer' ? GameState.wup(this.state, 'hammer', 'special') : 0;
+      if (w.stunChance && e.active && !e.dying && !(e.isBoss && !e.awake) && Math.random() < w.stunChance + stunLv * 0.12) {
+        e.immobilize(w.stunTime + stunLv * 400, 'stun');
         Sfx.play('stun');
         this.floatText(e.x, e.y - e.height / 2 - 8, 'STUNNED!', 0xffe080);
         this.trackDaily('stun');
@@ -681,6 +704,7 @@ class GameScene extends Phaser.Scene {
       lifetime: weapon.lifetime,
       trail: weapon.projectile === 'fireball' ? true : (weapon.style === 'ice' ? 'ice' : false),
       freeze: weapon.freeze,
+      weaponKey: weapon.key,
     };
     if (weapon.style === 'thrown') {
       let vx = f * weapon.speed;
@@ -707,7 +731,7 @@ class GameScene extends Phaser.Scene {
   }
 
   // Bomb blast: hurts every enemy in range and destroys enemy shots.
-  explode(x, y, radius, damage, knockback) {
+  explode(x, y, radius, damage, knockback, weaponKey) {
     Sfx.play('explosion');
     this.cameras.main.shake(200, 0.012);
     this.fx('fire', x, y, 24);
@@ -717,7 +741,9 @@ class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: radius / 4, alpha: 0, duration: 250, onComplete: () => ring.destroy() });
     this.enemies.getChildren().slice().forEach(e => {
       if (!e.active || e.dying) return;
-      if (Phaser.Math.Distance.Between(x, y, e.x, e.y) <= radius + e.body.width / 2) e.hurt(damage, e.x < x ? -1 : 1, knockback);
+      if (Phaser.Math.Distance.Between(x, y, e.x, e.y) > radius + e.body.width / 2) return;
+      e.hurt(damage, e.x < x ? -1 : 1, knockback);
+      if (weaponKey) this.onWeaponHit(e, weaponKey, damage, e.x < x ? -1 : 1, true);
     });
     this.enemyProjectiles.getChildren().slice().forEach(p => {
       if (Phaser.Math.Distance.Between(x, y, p.x, p.y) <= radius) p.impact();
@@ -727,6 +753,11 @@ class GameScene extends Phaser.Scene {
   damagePlayer(amount, fromX) {
     const time = this.time.now;
     if (this.completing || this.player.isInvulnerable(time)) return;
+    if (this.state.god) {
+      this.player.onHurt(time, fromX);
+      this.fx('spark', this.player.x, this.player.y, 6);
+      return;
+    }
     // Riding: the pegasus takes the hit.
     if (this.player.riding && this.pegasus) {
       this.hurtPegasus(time, fromX);
@@ -754,6 +785,17 @@ class GameScene extends Phaser.Scene {
 
   killPlayer() {
     if (this.dead || this.completing) return;
+    // Sandbox god mode: you can't die. Falling puts you back where you stood.
+    if (this.state.god) {
+      const pl = this.player;
+      if (pl.body.top > this.worldH - 4 && this.lastSafe) {
+        pl.setPosition(this.lastSafe.x, this.lastSafe.y - 20);
+        pl.body.reset(pl.x, pl.y);
+      } else {
+        pl.bounce(-pl.facing * PLAYER_CFG.bounceSpeed, -160);
+      }
+      return;
+    }
     this.dead = true;
     this.player.dead = true;
     this.state.hp = 0;
@@ -792,17 +834,31 @@ class GameScene extends Phaser.Scene {
     });
   }
 
+  // Loot pops out and lands in a neat line on the ground, then stays put
+  // just like the coins that were already in the level.
   dropLoot(enemy) {
     const d = enemy.def;
     const between = range => (range ? Phaser.Math.Between(range[0], range[1]) : 0);
-    const n = between(d.coins);
-    for (let i = 0; i < n; i++) new Pickup(this, enemy.x, enemy.y - 4, 'coin', { dropped: true });
+    // Mobs finished off by the lightning wand drop more coins (GOLD RUSH).
+    const rush = enemy.lastHitBy === 'lightningWand' ? 1 + GameState.wup(this.state, 'lightningWand', 'special') : 1;
+    const drops = [];
+    const n = between(d.coins) * rush;
+    for (let i = 0; i < n; i++) drops.push(['coin']);
     const gems = between(d.gems);
-    for (let i = 0; i < gems; i++) new Pickup(this, enemy.x, enemy.y - 4, 'gem', { dropped: true });
-    if (Math.random() < d.potionChance) new Pickup(this, enemy.x, enemy.y - 4, 'potion', { dropped: true });
-    if (!enemy.isBoss && Math.random() < ITEM_DROP_CHANCE) {
-      new Pickup(this, enemy.x, enemy.y - 4, 'item', { item: Phaser.Utils.Array.GetRandom(ITEM_ORDER), dropped: true });
+    for (let i = 0; i < gems; i++) drops.push(['gem']);
+    if (Math.random() < d.potionChance) drops.push(['potion']);
+    if (!enemy.isBoss && Math.random() < ITEM_DROP_CHANCE) drops.push(['item', { item: Phaser.Utils.Array.GetRandom(ITEM_ORDER) }]);
+    // Bosses sometimes carry a rune you don't have yet.
+    if (enemy.isBoss && !this.state.sandbox) {
+      const missing = RUNE_ORDER.find(r => !this.state.runes.includes(r));
+      if (missing && Math.random() < 0.4) drops.push(['rune', { rune: missing }]);
     }
+    const spacing = 11;
+    drops.forEach(([kind, opts], i) => {
+      let tx = enemy.x + (i - (drops.length - 1) / 2) * spacing;
+      if (this.arena && enemy.isBoss) tx = Phaser.Math.Clamp(tx, this.arena.left + 12, this.arena.right - 12);
+      new Pickup(this, enemy.x, enemy.y - 4, kind, Object.assign({ dropped: true, toX: tx }, opts || {}));
+    });
   }
 
   // --------------------------------------------------------- daily tasks
@@ -883,7 +939,8 @@ class GameScene extends Phaser.Scene {
     switch (item.kind) {
       case 'coin':
         Sfx.play('coin');
-        s.gold += 1;
+        s.gold += item.value || 1;
+        if (item.value > 1) this.floatText(item.x, item.y - 8, '+' + item.value, 0xffe080);
         this.addScore(10);
         this.fx('gold', item.x, item.y, 4);
         this.trackDaily('coin');
@@ -978,27 +1035,7 @@ class GameScene extends Phaser.Scene {
     this.trackDaily('level');
     Profile.save();
 
-    const next = this.levelIndex + 1;
-    if (next >= LEVELS.length) {
-      SaveManager.clear();
-      SaveManager.setBest(this.state.score);
-      this.banner('TREASURE FOUND!', 'THE MASTER OF TIME IS DEFEATED', 1800);
-      const result = { score: this.state.score, time: this.state.time, level: LEVELS.length };
-      this.time.delayedCall(2000, () => {
-        this.cameras.main.fadeOut(500);
-        this.cameras.main.once('camerafadeoutcomplete', () => {
-          this.leaveTo('CutsceneScene', { story: 'ending', next: 'WinScene', nextData: result });
-        });
-      });
-    } else {
-      this.state.level = next;
-      const saved = SaveManager.save(this.state);
-      this.banner('LEVEL COMPLETE!', saved ? 'PROGRESS SAVED' : 'COULD NOT SAVE', 1800);
-      this.time.delayedCall(2000, () => {
-        this.cameras.main.fadeOut(400);
-        this.cameras.main.once('camerafadeoutcomplete', () => this.leaveTo('ShopScene'));
-      });
-    }
+    this.finishLevel();
   }
 
   // The portal in Crystal Cave leads to the bonus level (needs the Earth Rune).
@@ -1043,6 +1080,7 @@ class GameScene extends Phaser.Scene {
     s.bonusDone = true;
     SaveManager.save(s);
     this.banner(found ? 'BONUS CLEARED!' : "TIME'S UP!", 'BACK TO ' + LEVELS[s.level].name.toUpperCase(), 1800);
+    this.registry.set('checkpoint', null);
     this.time.delayedCall(2000, () => {
       this.cameras.main.fadeOut(400);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart());

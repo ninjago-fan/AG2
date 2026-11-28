@@ -12,7 +12,7 @@ const Sfx = {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.22;
+      this.master.gain.value = 0.22 * Profile.get().sfxVol / 7;
       this.master.connect(this.ctx.destination);
 
       const len = Math.floor(this.ctx.sampleRate * 0.5);
@@ -120,7 +120,13 @@ const Sfx = {
       case 'wave':       this.noise(0.7, 0.4, 700, 'lowpass'); break;
       case 'task':       this.notes([784, 988, 1175, 1568], 0.07, 'square', 0.18); break;
       case 'type':       this.tone(900, null, 0.02, 'square', 0.05); break;
+      case 'pop':        this.tone(500, 1400, 0.08, 'square', 0.18); this.tone(1200, 1800, 0.06, 'sine', 0.15, 0.05); break;
     }
+  },
+
+  // SETTINGS > SOUND (0-10).
+  applyVolume() {
+    if (this.master) this.master.gain.value = 0.22 * Profile.get().sfxVol / 7;
   },
 };
 
