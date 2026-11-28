@@ -474,6 +474,7 @@ class BootScene extends Phaser.Scene {
 
   create() {
     Object.assign(PAL, EXTRA_PAL, MORE_PAL);
+    if (THEMES.length < 11 + NEW_THEMES.length) THEMES.push(...NEW_THEMES);
     Object.keys(SPRITES).forEach(key => this.makePixelTexture(key, SPRITES[key]));
     Object.keys(EXTRA_SPRITES).forEach(key => this.makePixelTexture(key, EXTRA_SPRITES[key]));
     Object.keys(MORE_SPRITES).forEach(key => this.makePixelTexture(key, MORE_SPRITES[key]));
@@ -504,6 +505,7 @@ class BootScene extends Phaser.Scene {
     this.makeTileset();
     THEMES.forEach((t, i) => this.makeBackground(i, t));
     this.makeFont();
+    this.makeNewArt();
     this.makeAnims();
     Shaders.register(this.game);
     this.scene.start('DeviceScene');
@@ -714,6 +716,7 @@ class BootScene extends Phaser.Scene {
     ctx.fillStyle = '#6a4a14'; ctx.fillRect(ox + 6, 6, 4, 4);
     px(ox, 7, 7, '#ffcd3a');
 
+    this.drawNewTiles(ctx, rnd);
     tex.refresh();
     for (let i = 0; i < count; i++) tex.add(i, 0, i * 16, 0, 16, 16);
 
@@ -747,7 +750,9 @@ class BootScene extends Phaser.Scene {
     const near = this.textures.createCanvas('bg_near_' + index, W, H);
     const nctx = near.getContext();
 
-    if (index === 0) {
+    if (index >= 11) {
+      this.makeNewBackground(index, t, ctx, nctx, W, H, wave);
+    } else if (index === 0) {
       // clouds
       ctx.fillStyle = '#ffffff';
       [[30, 40, 22], [120, 60, 30], [200, 30, 18]].forEach(([cx, cy, w]) => {
@@ -1165,10 +1170,14 @@ function ensurePlayerTextures(scene, skinKey, armorKey, acc) {
   const skin = SKINS[skinKey] ? skinKey : 'classic';
   const armor = ARMORS[armorKey] ? armorKey : null;
   const parts = ACCESSORY_SLOTS.map(s => (ACCESSORIES[s][acc[s]] ? acc[s] : 'none'));
-  const prefix = `pl_${skin}_${armor || 'none'}_${parts.join('_')}`;
+  const colors = SKINS[skin].colors;
+  const hash = Object.keys(colors).sort().map(k => k + colors[k]).join('').replace(/[^a-z0-9]/gi, '');
+  const prefix = `pl_${skin}${hash}_${armor || 'none'}_${parts.join('_')}`;
   if (scene.textures.exists(prefix + '_idle')) return prefix;
 
-  const pal = Object.assign({}, PAL, SKINS[skin].colors);
+  const pal = Object.assign({}, PAL, colors);
+  // A shirt colour without its own shade gets a darker copy of itself.
+  if (colors.B && !colors.b) pal.b = shadeColor(colors.B, 0.65);
   if (armor) {
     pal.A = ARMORS[armor].colors[0];
     pal.B = ARMORS[armor].colors[0];
@@ -1202,6 +1211,13 @@ function ensurePlayerTextures(scene, skinKey, armorKey, acc) {
   });
   scene.anims.create({ key: prefix + '_run', frames: [{ key: prefix + '_run1' }, { key: prefix + '_run2' }], frameRate: 10, repeat: -1 });
   return prefix;
+}
+
+// '#rrggbb' made lighter (k > 1) or darker (k < 1).
+function shadeColor(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = s => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * k)));
+  return '#' + [16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join('');
 }
 
 // Shared helper for crisp pixel text (font is uppercase only).

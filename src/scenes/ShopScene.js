@@ -13,10 +13,10 @@ const SHOPKEEPER_LINES = {
   bye: ['COME BACK SOON!', 'GOOD LUCK OUT THERE!'],
   tab: {
     WEAPONS: 'EVERY WEAPON GIVES A BONUS THE FIRST TIME YOU GET IT.',
-    FORGE: 'I CAN MAKE YOUR WEAPONS STRONGER AND FASTER.',
+    FORGE: 'DAMAGE, AREA OF EFFECT, AFTERBURN AND A SPECIAL FOR EVERY WEAPON!',
     ARMOR: 'ARMOR TAKES HITS BEFORE YOUR HEARTS DO.',
     UPGRADES: 'UPGRADES LAST THE WHOLE RUN.',
-    PETS: 'PETS AND THE PEGASUS STAY WITH YOU FOREVER!',
+    PETS: 'TAKE UP TO FOUR PETS ALONG! THEY STAY YOURS FOREVER.',
   },
 };
 
@@ -39,8 +39,8 @@ class ShopScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, 0x000000, 0.45).setOrigin(0);
 
     pixelText(this, W / 2, 6, 'SHOP', { scale: 3, origin: [0.5, 0], tint: 0xffcd3a });
-    pixelText(this, 8, 8, 'NEXT', { tint: 0x9a9a9a });
-    pixelText(this, 8, 19, LEVELS[this.state.level].name, { tint: 0xffffff });
+    pixelText(this, 8, 8, storyOf(this.state.level).name, { tint: 0x9a9a9a });
+    pixelText(this, 8, 19, 'WEAPONS ARE ONLY SOLD HERE!', { tint: 0xffffff });
     this.add.image(W - 8, 12, 'coin1').setOrigin(1, 0.5);
     this.goldText = pixelText(this, W - 20, 8, '', { origin: [1, 0], tint: 0xffe080 });
 
@@ -69,9 +69,9 @@ class ShopScene extends Phaser.Scene {
 
     this.descText = pixelText(this, 12, 228, '', { tint: 0xcccccc }).setMaxWidth(316);
     this.flashText = pixelText(this, 169, 214, '', { origin: 0.5, tint: 0xff6060 });
-    makeButton(this, 402, 238, 128, 20, 'NEXT LEVEL >', () => this.leave(), { tint: 0xffcd3a });
+    makeButton(this, 402, 238, 128, 20, this.state.sandbox ? '< SANDBOX' : '< BACK TO MAP', () => this.leave(), { tint: 0xffcd3a });
     pixelText(this, W / 2, 263, InputMode.ipad ? 'TAP A ROW TO PICK IT, TAP AGAIN TO BUY'
-      : 'LEFT/RIGHT TAB  UP/DOWN CHOOSE  ENTER BUY  ESC NEXT LEVEL', { origin: 0.5, tint: 0x8a8a9a });
+      : 'LEFT/RIGHT TAB  UP/DOWN CHOOSE  ENTER BUY  ESC BACK TO MAP', { origin: 0.5, tint: 0x8a8a9a });
 
     const kb = this.input.keyboard;
     kb.on('keydown-LEFT', () => this.switchTab(-1));
@@ -119,6 +119,7 @@ class ShopScene extends Phaser.Scene {
         if (s.weapon === w) return Object.assign(base, { status: 'EQUIPPED', tint: equipped });
         if (s.owned.includes(w)) return Object.assign(base, { status: 'EQUIP', tint: owned, equip: () => { s.weapon = w; } });
         return Object.assign(base, priced(def.price), {
+          desc: def.desc + ' FIRST TIME BONUS: ' + def.upgradeText,
           buy: () => {
             s.owned.push(w);
             s.weapon = w;
@@ -128,16 +129,22 @@ class ShopScene extends Phaser.Scene {
       });
     }
     if (tab === 'FORGE') {
-      return WEAPON_ORDER.filter(w => s.owned.includes(w)).map(w => {
+      // Four upgrade tracks for every weapon you own.
+      const rows = [];
+      WEAPON_ORDER.filter(w => s.owned.includes(w)).forEach(w => {
         const def = WEAPONS[w];
-        const lv = GameState.weaponLevel(s, w);
-        const base = {
-          icon: 'w_' + w, name: `${def.name} LV ${lv}/${FORGE.maxLevel}`,
-          desc: lv >= FORGE.maxLevel ? 'AS STRONG AS IT GETS.' : `LEVEL ${lv + 1}: +1 DAMAGE AND 8% FASTER ATTACKS.`,
-        };
-        if (lv >= FORGE.maxLevel) return Object.assign(base, { status: 'MAX', tint: owned });
-        return Object.assign(base, priced(FORGE.price(w, lv)), { buy: () => { s.weaponLevels[w] = lv + 1; } });
+        TRACK_ORDER.forEach(t => {
+          const lv = GameState.wup(s, w, t);
+          const track = t === 'special' ? def.special : UPGRADE_TRACKS[t];
+          const base = {
+            icon: 'w_' + w, name: `${def.name}: ${t === 'aoe' ? 'AOE' : track.name} ${lv}/${FORGE.maxLevel}`,
+            desc: (t === 'aoe' ? 'AREA OF EFFECT (AOE): ' : '') + track.desc,
+          };
+          if (lv >= FORGE.maxLevel) rows.push(Object.assign(base, { status: 'MAX', tint: owned }));
+          else rows.push(Object.assign(base, priced(FORGE.price(w, t, lv)), { buy: () => GameState.setWup(s, w, t, lv + 1) }));
+        });
       });
+      return rows;
     }
     if (tab === 'ARMOR') {
       const cur = ARMOR_ORDER.indexOf(s.armor);
@@ -163,20 +170,26 @@ class ShopScene extends Phaser.Scene {
         });
       });
     }
-    // PETS: one pet at a time comes along; the pegasus always does.
+    // PETS: up to four come along at once (pick them here); the pegasus always does.
+    const slots = Profile.petSlots();
+    const active = Pets.active(s);
+    const ownedPets = Pets.owned(s);
     const rows = PET_ORDER.map(k => {
       const def = PETS[k];
-      const base = { icon: def.texture, name: def.name, desc: def.desc, pet: true };
-      if (p.pet === k) return Object.assign(base, { status: 'WITH YOU', tint: equipped });
-      if (p.pets.includes(k)) return Object.assign(base, { status: 'TAKE', tint: owned, equip: () => { p.pet = k; } });
-      return Object.assign(base, priced(def.price), { buy: () => { p.pets.push(k); p.pet = k; } });
+      const base = { icon: def.texture, name: def.name, desc: def.desc + ` (PETS WITH YOU: ${active.length}/${slots})`, pet: true };
+      const take = () => {
+        if (active.length >= slots) return false;
+        Pets.setActive(s, active.concat([k]));
+        return true;
+      };
+      if (active.includes(k)) return Object.assign(base, { status: 'WITH YOU', tint: equipped, equip: () => Pets.setActive(s, active.filter(x => x !== k)) });
+      if (ownedPets.includes(k)) {
+        return Object.assign(base, { status: active.length < slots ? 'TAKE' : 'FULL', tint: owned, equip: () => { if (!take()) this.flash('ONLY ' + slots + ' PETS AT ONCE'); } });
+      }
+      return Object.assign(base, priced(def.price), { buy: () => { p.pets.push(k); take(); } });
     });
-    if (p.pets.length) {
-      rows.push(Object.assign({ icon: 'icon_none', name: 'No Pet', desc: 'Leave your pet at home for a while.' },
-        p.pet ? { status: 'LEAVE', tint: owned, equip: () => { p.pet = null; } } : { status: 'ALONE', tint: equipped }));
-    }
     const peg = { icon: 'icon_pegasus', name: PEGASUS.name, desc: PEGASUS.desc, pet: true };
-    rows.push(p.pegasus ? Object.assign(peg, { status: 'OWNED', tint: owned })
+    rows.push(Pets.hasPegasus(s) ? Object.assign(peg, { status: 'OWNED', tint: owned })
       : Object.assign(peg, priced(PEGASUS.price), { buy: () => { p.pegasus = true; } }));
     return rows;
   }
@@ -297,7 +310,7 @@ class ShopScene extends Phaser.Scene {
     this.say('bye');
     this.time.delayedCall(350, () => {
       this.cameras.main.fadeOut(300);
-      this.cameras.main.once('camerafadeoutcomplete', () => startLevel(this));
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.state.sandbox ? 'SandboxScene' : 'MapScene'));
     });
   }
 }

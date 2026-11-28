@@ -35,7 +35,7 @@ const Daily = {
     if (!p.daily || p.daily.day !== day) {
       // Pick three tasks for today. Tasks that need things you don't have yet
       // (a pet, the pegasus) are left out.
-      const pool = DAILY_TASKS.filter(t => (t.id !== 'pet' || p.pet) && (t.id !== 'ride' || p.pegasus));
+      const pool = DAILY_TASKS.filter(t => (t.id !== 'pet' || p.activePets.length) && (t.id !== 'ride' || p.pegasus));
       const seed = day.split('-').reduce((a, n) => a * 37 + Number(n), 7);
       const rnd = seededRandom(seed);
       const picks = [];

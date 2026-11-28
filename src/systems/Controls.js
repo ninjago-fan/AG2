@@ -14,14 +14,16 @@ const InputMode = {
 const KEY_BINDINGS = (() => {
   const b = {
     left: ['LEFT'], right: ['RIGHT'], up: ['UP'], down: ['DOWN'],
-    attack: ['SPACE', 'J'], dash: ['D'], pause: ['ESC'], shaders: ['V'],
-    pegasus: ['P'], nextWeapon: ['TAB'],
+    attack: ['SPACE', 'J'], dash: ['SHIFT'], pause: ['ESC'], shaders: ['V'],
+    pegasus: ['P'], nextWeapon: ['TAB'], spawn: ['Y'],
   };
-  RUNE_ORDER.forEach(r => { b['rune_' + r] = [RUNES[r].key]; });
+  // Runes: their letter (if they have one) and their number, 1-9.
+  RUNE_ORDER.forEach((r, i) => {
+    b['rune_' + r] = [RUNE_DIGITS[i]];
+    if (/^[A-Z]$/.test(RUNES[r].key)) b['rune_' + r].push(RUNES[r].key);
+  });
   WEAPON_ORDER.forEach(w => { b['weapon_' + w] = []; });
   Object.entries(WEAPON_HOTKEYS).forEach(([k, w]) => b['weapon_' + w].push(k));
-  const digits = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'ZERO'];
-  WEAPON_ORDER.slice(0, 10).forEach((w, i) => b['weapon_' + w].push(digits[i]));
   return b;
 })();
 

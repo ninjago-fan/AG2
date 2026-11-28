@@ -222,31 +222,104 @@ const WEAPONS = {
     upgrade: { maxHp: 2 },
     upgradeText: '+2 MAX HP',
   },
+  whip: {
+    name: 'Shock Whip',
+    desc: 'A long crackling whip that reaches far in front of you.',
+    style: 'melee',
+    whip: true,
+    damage: 2,
+    cooldown: 430,
+    reach: 46,
+    height: 8,
+    duration: 110,
+    knockback: 110,
+    slashTint: 0x80e0ff,
+    sfx: 'zap',
+    price: 85,
+    upgrade: { haste: 0.05 },
+    upgradeText: '+5% ATK SPEED',
+  },
+  claws: {
+    name: 'Claws',
+    desc: 'Super fast slashes. Hold attack to shred.',
+    style: 'melee',
+    damage: 1,
+    cooldown: 150,
+    reach: 15,
+    height: 16,
+    duration: 70,
+    knockback: 60,
+    slashTint: 0xff9a6a,
+    sfx: 'swingFast',
+    price: 65,
+    upgrade: { speed: 10 },
+    upgradeText: '+SPEED',
+  },
 };
 
-// Order of the weapon bar. Number keys 1-9 and 0 pick one of the first ten
-// by its place here; TAB cycles through every weapon you own.
+// Each weapon's SPECIAL upgrade (the fourth upgrade track in the FORGE).
+const WEAPON_SPECIALS = {
+  sword: { name: 'OVERHANG', desc: 'SWINGS SEND A SLICING WAVE FLYING FORWARD. FARTHER AND STRONGER EACH LEVEL.' },
+  dagger: { name: 'DASH ATTACK', desc: 'DASHING WITH THE DAGGER CUTS EVERY MOB YOU DASH THROUGH.' },
+  axe: { name: 'CRACKLE', desc: 'HITS CRACKLE WITH SPARKS THAT JUMP TO 1 MORE MOB PER LEVEL.' },
+  hammer: { name: 'STUN', desc: 'HIGHER STUN CHANCE AND LONGER STUNS EACH LEVEL.' },
+  fireWand: { name: 'MINIGUN', desc: 'FIRES MUCH FASTER, WITH EXTRA FIREBALLS AT HIGH LEVELS.' },
+  bow: { name: 'MULTI SHOT', desc: 'SHOOTS 1 MORE ARROW PER LEVEL.' },
+  bombs: { name: 'CHAIN REACTION', desc: 'EXPLOSIONS THROW OUT 1 MORE MINI BOMB PER LEVEL.' },
+  iceWand: { name: 'BLIZZARD', desc: 'A HIT FREEZES EVERY MOB AROUND IT. BIGGER EACH LEVEL.' },
+  boomerang: { name: 'SPLIT', desc: 'THROWS 1 MORE BOOM-ARANG PER LEVEL.' },
+  earthWand: { name: 'CRACK', desc: 'THE GROUND CRACKS UNDER 1 MORE MOB PER LEVEL, ANYWHERE ON SCREEN.' },
+  airWand: { name: 'HURRICANE', desc: 'BIGGER TORNADOES, AND 1 MORE TORNADO EVERY 2 LEVELS.' },
+  lightningWand: { name: 'GOLD RUSH', desc: 'EACH LEVEL MULTIPLIES THE COINS YOU GET WITH THE LIGHTNING WAND.' },
+  throwingAxe: { name: 'BLADE BARRAGE', desc: 'THROWS 1 MORE AXE PER LEVEL.' },
+  voidWand: { name: 'DARKNESS', desc: 'A BIGGER VOID THAT PULLS MOBS IN.' },
+  whip: { name: 'FLASH', desc: 'A BLINDING FLASH STUNS THE MOBS YOU HIT. LONGER EACH LEVEL.' },
+  claws: { name: 'FRENZY', desc: 'EVERY HIT SENDS YOU INTO A FRENZY: EVEN FASTER SLASHES.' },
+};
+Object.entries(WEAPON_SPECIALS).forEach(([k, sp]) => { WEAPONS[k].special = sp; });
+Object.keys(WEAPONS).forEach(k => { WEAPONS[k].key = k; });
+
+// Order of the weapon bar. TAB cycles through every weapon you own.
 const WEAPON_ORDER = [
-  'dagger', 'sword', 'hammer', 'axe', 'bow', 'fireWand', 'throwingAxe', 'bombs',
+  'dagger', 'sword', 'hammer', 'axe', 'claws', 'whip', 'bow', 'fireWand', 'throwingAxe', 'bombs',
   'boomerang', 'iceWand', 'earthWand', 'airWand', 'lightningWand', 'voidWand',
 ];
 
 // Letter hotkeys (you have to own the weapon to switch to it).
 const WEAPON_HOTKEYS = {
-  S: 'sword', F: 'fireWand', B: 'bow', A: 'axe', T: 'throwingAxe', M: 'bombs',
-  R: 'boomerang', I: 'iceWand', N: 'earthWand', U: 'airWand', L: 'lightningWand', O: 'voidWand',
+  D: 'dagger', S: 'sword', H: 'hammer', A: 'axe', C: 'claws', W: 'whip', B: 'bow', F: 'fireWand',
+  T: 'throwingAxe', M: 'bombs', R: 'boomerang', I: 'iceWand', N: 'earthWand', U: 'airWand',
+  L: 'lightningWand', O: 'voidWand',
 };
 
-// Weapon upgrades bought in the shop's FORGE. Each level adds 1 damage and
-// makes the weapon 8% faster.
+// The FORGE in the shop: every weapon has four upgrade tracks, each up to
+// level 5. Levels are stored per weapon: { dmg, aoe, burn, special }.
+//   dmg     - +1 damage and 5% faster attacks per level
+//   aoe     - hits splash onto nearby mobs (half damage), bigger each level
+//   burn    - afterburn: a mob you hit takes 2 more damage per level, spread
+//             over the next 2 seconds (on top of the weapon's own damage)
+//   special - the weapon's own trick (WEAPON_SPECIALS)
+const UPGRADE_TRACKS = {
+  dmg: { name: 'DAMAGE', desc: '+1 DAMAGE AND 5% FASTER ATTACKS PER LEVEL.' },
+  aoe: { name: 'AREA OF EFFECT', desc: 'HITS SPLASH ONTO NEARBY MOBS FOR HALF DAMAGE. BIGGER SPLASH EACH LEVEL.' },
+  burn: { name: 'AFTERBURN', desc: 'A MOB YOU HIT TAKES 2 MORE DAMAGE PER LEVEL, SPREAD OVER 2 SECONDS.' },
+  special: { name: 'SPECIAL' },
+};
+const TRACK_ORDER = ['dmg', 'aoe', 'burn', 'special'];
 const FORGE = {
-  maxLevel: 4,
-  price(key, level) { return Math.round(25 + Math.max(WEAPONS[key].price, 20) * 0.5 * level); },
-  damage(level) { return level - 1; },
-  speed(level) { return 1 - 0.08 * (level - 1); },
+  maxLevel: 5,
+  price(key, track, level) {
+    const base = Math.max(WEAPONS[key].price, 20);
+    const mult = { dmg: 0.5, aoe: 0.6, burn: 0.55, special: 0.8 }[track];
+    return Math.round(20 + base * mult * (level + 1));
+  },
+  damage(level) { return level; },
+  speed(level) { return 1 - 0.05 * level; },
+  aoeRadius(level) { return level ? 14 + level * 9 : 0; },
 };
 
-// Map characters used in levels.js to weapon keys.
+// Map characters used in levels.js to weapon keys. Weapons are only sold in
+// the shop now, so these spots hold a gem instead.
 const WEAPON_CHARS = {
   '1': 'dagger', '2': 'sword', '3': 'hammer', '4': 'bow', '5': 'fireWand',
   '6': 'axe', '7': 'throwingAxe', '8': 'bombs', '9': 'boomerang',

@@ -24,8 +24,19 @@ const SKINS = {
   sunset:  { name: 'Sunset',  colors: { H: '#ff8a3a', B: '#ff5a8a', b: '#c23a6a', L: '#5a2a4a' } },
   alien:   { name: 'Alien',   colors: { H: '#2a1a40', S: '#8ae070', B: '#7b4fb8', b: '#4a2a7a', L: '#2a2a3a' } },
   robot:   { name: 'Robot',   colors: { H: '#707884', S: '#c0c8d0', B: '#4dd2ff', b: '#2a7fb0', L: '#505864' } },
+  custom:  { name: 'My Design', colors: {} },   // made in the WARDROBE's skin maker
 };
+// Built-in skins (saved skins are added after these, see skinOrder()).
 const SKIN_ORDER = Object.keys(SKINS);
+function skinOrder() { return Object.keys(SKINS); }
+// Colours the WARDROBE's skin maker can pick from.
+const SKIN_PALETTE = [
+  '#1a1c2c', '#f4f4f4', '#7a3b1e', '#e8c050', '#ff8a3a', '#e43b44', '#ff5a8a', '#7b4fb8',
+  '#3b6fd9', '#4dd2ff', '#3d9a45', '#8ae070', '#ffcd3a', '#5a4030', '#2a2a38', '#c0c8d0',
+  '#f2c08a', '#d8a878', '#8a5a3a', '#5a3a1a',
+];
+// Parts of the player the skin maker colours: [palette letter, label].
+const SKIN_PARTS = [['H', 'HAIR'], ['S', 'SKIN'], ['B', 'SHIRT'], ['L', 'PANTS']];
 
 // Accessories are optional extras worn on top of any skin (WARDROBE).
 // Art lives in sprites2.js (ACCESSORY_ART). Belts recolour the belt instead.
@@ -62,7 +73,7 @@ const RUNES = {
     desc: 'Nothing can hurt you for 4 seconds, and enemies you touch take damage.',
   },
   crystal: {
-    name: 'CRYSTAL RUNE', power: 'CRYSTAL STORM', key: 'W', color: 0x4dd2ff, glyph: '#4dd2ff', fx: 'crystal',
+    name: 'CRYSTAL RUNE', power: 'CRYSTAL STORM', key: '2', color: 0x4dd2ff, glyph: '#4dd2ff', fx: 'crystal',
     cooldown: 10000, shards: 12, damage: 3,
     desc: 'A ring of crystal shards bursts out in every direction.',
   },
@@ -82,7 +93,7 @@ const RUNES = {
     desc: 'Freezes every mob near you for a few seconds.',
   },
   light: {
-    name: 'LIGHT RUNE', power: 'HEALING LIGHT', key: 'C', color: 0xfff2a0, glyph: '#fff2a0', fx: 'gold',
+    name: 'LIGHT RUNE', power: 'HEALING LIGHT', key: '6', color: 0xfff2a0, glyph: '#fff2a0', fx: 'gold',
     cooldown: 30000, heal: 5,
     desc: 'Heals 5 hearts and refills your armor.',
   },
@@ -92,7 +103,7 @@ const RUNES = {
     desc: 'Friendly ghosts fly out and hunt down mobs.',
   },
   time: {
-    name: 'TIME RUNE', power: 'TIME STOP', key: 'H', color: 0xffcd3a, glyph: '#ffcd3a', fx: 'gold',
+    name: 'TIME RUNE', power: 'TIME STOP', key: '8', color: 0xffcd3a, glyph: '#ffcd3a', fx: 'gold',
     cooldown: 30000, duration: 5000,
     desc: 'Stops every mob, boss and shot for 5 seconds.',
   },
@@ -103,6 +114,8 @@ const RUNES = {
   },
 };
 const RUNE_ORDER = ['earth', 'crystal', 'shadow', 'water', 'ice', 'light', 'undead', 'time', 'air'];
+// Every rune also works with a number key: 1-9 in RUNE_ORDER.
+const RUNE_DIGITS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
 
 // Items mobs sometimes drop. They work as soon as you pick them up.
 const ITEMS = {
@@ -131,8 +144,44 @@ const PETS = {
     desc: 'Charges in and rams mobs out of the way.',
     damage: 3, every: 1800, range: 130,
   },
+  spider: {
+    name: 'Sonic Wave Spider', price: 85, texture: 'pet_spider1', anim: 'pet_spider',
+    desc: 'Shoots sonic waves that go through mobs.',
+    damage: 2, every: 1400, range: 200,
+  },
+  snake: {
+    name: 'Water Snake', price: 70, texture: 'pet_snake1', anim: 'pet_snake',
+    desc: 'Spits water that knocks mobs far away.',
+    damage: 2, every: 1300, range: 180,
+  },
+  unicorn: {
+    name: 'Healing Unicorn', price: 120, texture: 'pet_unicorn1', anim: 'pet_unicorn',
+    desc: 'Heals you 1 heart every 6 seconds when you are hurt.',
+    damage: 0, every: 6000, range: 0,
+  },
+  turtle: {
+    name: 'Shield Turtle', price: 100, texture: 'pet_turtle1', anim: 'pet_turtle',
+    desc: 'Every 14 seconds it puts a shield bubble around you.',
+    damage: 0, every: 14000, range: 0,
+  },
+  weasel: {
+    name: 'Wind Weasel', price: 75, texture: 'pet_weasel1', anim: 'pet_weasel',
+    desc: 'Zooms into mobs like a gust of wind.',
+    damage: 2, every: 1100, range: 150,
+  },
+  eel: {
+    name: 'Electric Eel', price: 95, texture: 'pet_eel1', anim: 'pet_eel',
+    desc: 'Zaps a mob, and the zap jumps to 2 more.',
+    damage: 2, every: 1600, range: 200,
+  },
+  lizard: {
+    name: 'Laser Lizard', price: 90, texture: 'pet_lizard1', anim: 'pet_lizard',
+    desc: 'Fires laser beams that go through mobs.',
+    damage: 3, every: 1700, range: 220,
+  },
 };
 const PET_ORDER = Object.keys(PETS);
+const PET_SLOTS = 4;          // pets that can come along at once (the pegasus doesn't count)
 
 // The pegasus: a flying mount. Press P to ride it or to hop off.
 // While you ride it, hits take its hearts first. It can't be hurt while nobody
@@ -145,3 +194,20 @@ const PEGASUS = {
   extraJumps: 2,        // more mid-air flaps
   restTime: 20000,      // ms it rests after losing all its hearts
 };
+
+// The trader on the map (a dark wizard). Tell him a code and he gives you
+// something that lasts forever. The statement is his clue. Rewards can be
+// turned off and on again in SETTINGS.
+const TRADER_CODES = [
+  { id: 'pets', statement: 'THIS QUESTION IS EASY', code: 'ezezez', reward: 'YOU CAN HAVE 2 MORE PETS AT ONCE (THE PEGASUS DOES NOT COUNT)' },
+  { id: 'damage', statement: 'PERFECT PASSWORD', code: 'password12345678', reward: '+10 DAMAGE WITH EVERY WEAPON' },
+  { id: 'jump', statement: 'WHAT YOU SHOULD ALWAYS DO', code: 'eat your food', reward: 'YOU JUMP 10 BLOCKS HIGHER' },
+  { id: 'confetti', statement: 'AMAZING YOUTUBER', code: 'v0rtrox', reward: 'MOBS POP INTO CONFETTI WHEN THEY DIE' },
+  { id: 'pegasus', statement: 'REPEAT AFTER ME', code: 'repeat after me', reward: 'RIDING THE PEGASUS GIVES YOU QUINTUPLE JUMP' },
+];
+
+// Is a trader reward unlocked and switched on?
+function hasReward(id) {
+  const p = Profile.get();
+  return p.codes.includes(id) && p.rewardsOff.indexOf(id) < 0;
+}

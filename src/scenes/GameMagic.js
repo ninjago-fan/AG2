@@ -51,7 +51,9 @@ Object.assign(GameScene.prototype, {
       const dmg = e.isBoss ? Math.max(3, Math.round(e.maxHp * 0.08)) : Math.max(1, Math.floor(e.hp / 2));
       this.time.delayedCall(Math.abs(e.x - pl.x) * 0.8, () => {
         if (!e.active || e.dying) return;
+        e.lastHitBy = 'earthWand';
         e.hurt(dmg, e.x < pl.x ? -1 : 1, 60);
+        this.onWeaponHit(e, 'earthWand', dmg, 0);
         if (e.active && !e.dying && !e.isBoss) e.body.setVelocityY(-180);
       });
     });
@@ -84,7 +86,9 @@ Object.assign(GameScene.prototype, {
         this.drawBolt(g, from, to);
         this.grabAlong(from, to);
         if (!stop.empty && stop.active && !stop.dying) {
+          stop.lastHitBy = 'lightningWand';
           stop.hurt(damage, to.x < from.x ? -1 : 1, 60);
+          this.onWeaponHit(stop, 'lightningWand', damage, 0);
           this.fx('zap', to.x, to.y, 8);
         }
         from = to;
@@ -119,7 +123,11 @@ Object.assign(GameScene.prototype, {
       const p = Phaser.Geom.Line.GetNearestPoint(line, new Phaser.Geom.Point(item.x, item.y));
       const onSegment = Math.min(a.x, b.x) - 8 <= p.x && p.x <= Math.max(a.x, b.x) + 8
         && Math.min(a.y, b.y) - 8 <= p.y && p.y <= Math.max(a.y, b.y) + 8;
-      if (onSegment && Phaser.Math.Distance.Between(p.x, p.y, item.x, item.y) < 12) this.collect(item);
+      if (onSegment && Phaser.Math.Distance.Between(p.x, p.y, item.x, item.y) < 12) {
+        // GOLD RUSH: coins the bolt grabs are worth more.
+        if (item.kind === 'coin') item.value = 1 + this.wup('lightningWand', 'special');
+        this.collect(item);
+      }
     });
   },
 
@@ -132,7 +140,9 @@ Object.assign(GameScene.prototype, {
     if (!on) return;
     const w = WEAPONS.voidWand;
     const pulse = time < this.voidPulseUntil;
-    const r = pulse ? w.pulseRadius : w.radius + Math.sin(time / 150) * 1.5;
+    // DARKNESS: a bigger void that pulls mobs in.
+    const dark = this.wup('voidWand', 'special');
+    const r = (pulse ? w.pulseRadius : w.radius + Math.sin(time / 150) * 1.5) + dark * 6 + this.wup('voidWand', 'aoe') * 3;
     const pl = this.player;
     this.voidRing.setPosition(pl.x, pl.body.center.y).setRadius(r);
     this.voidRing.setStrokeStyle(pulse ? 2 : 1, 0xb44cff, 0.9);
@@ -141,6 +151,13 @@ Object.assign(GameScene.prototype, {
       this.fx('shadow', pl.x + Math.cos(a) * r, pl.body.center.y + Math.sin(a) * r, 1);
     }
     const circle = new Phaser.Geom.Circle(pl.x, pl.body.center.y, r);
+    if (dark) {
+      this.enemies.getChildren().forEach(e => {
+        if (!e.active || e.dying || e.isBoss || e.caught || e.isHeld()) return;
+        const d = Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y);
+        if (d < r + 50 && d > 6) e.x += (pl.x - e.x) / d * dark * 0.35;
+      });
+    }
     this.enemies.getChildren().slice().forEach(e => {
       if (!e.active || e.dying || e.caught || (e.isBoss && (!e.awake || e.untouchable))) return;
       if (e.voidHitAt && time < e.voidHitAt) return;
@@ -150,7 +167,9 @@ Object.assign(GameScene.prototype, {
       const dmg = e.isBoss ? Math.max(2, Math.round(e.maxHp * 0.05)) : Math.max(1, Math.ceil(e.hp * 0.75));
       Sfx.play('voidHit');
       this.fx('shadow', e.x, e.y, 10);
+      e.lastHitBy = 'voidWand';
       e.hurt(dmg, e.x < pl.x ? -1 : 1, 120);
+      this.onWeaponHit(e, 'voidWand', dmg, 0);
     });
   },
 

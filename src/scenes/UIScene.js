@@ -53,7 +53,7 @@ class UIScene extends Phaser.Scene {
       this.goldText.setText(String(s.gold));
       this.goldIcon.setX(this.scale.width - 12 - this.goldText.width);
     }
-    const levelLabel = s.inBonus ? 'BONUS LEVEL' : 'LEVEL ' + (s.level + 1) + '/' + LEVELS.length;
+    const levelLabel = s.inBonus ? 'BONUS LEVEL' : (s.sandbox ? 'SANDBOX ' : '') + levelShort(s.level);
     if (levelLabel !== last.levelLabel) this.levelText.setText(levelLabel);
     const clock = 'TIME ' + formatTime(s.time);
     if (clock !== last.clock) this.clockText.setText(clock);
@@ -155,14 +155,13 @@ class UIScene extends Phaser.Scene {
       if (this.ipad) {
         box.setInteractive().on('pointerdown', () => this.game_.selectWeapon(w));
       } else {
-        const n = WEAPON_ORDER.indexOf(w);
-        this.slots.push(pixelText(this, x, y - 18, letters[w] || (n < 10 ? String((n + 1) % 10) : ''), {
+        this.slots.push(pixelText(this, x, y - 18, letters[w] || '', {
           origin: [0.5, 0], tint: current ? 0xffcd3a : 0x9a9a9a,
         }));
       }
     });
     const level = GameState.weaponLevel(s, s.weapon);
-    this.weaponText.setText(WEAPONS[s.weapon].name.toUpperCase() + (level > 1 ? ' LV' + level : ''));
+    this.weaponText.setText(WEAPONS[s.weapon].name.toUpperCase() + (level > 0 ? ' +' + level : ''));
     this.weaponText.setY(this.ipad ? y + 10 : y - 31);
   }
 

@@ -16,6 +16,12 @@ const Music = {
   timer: null,
   stopTimer: null,
   volume: 0.55,
+  get level() { return this.volume * Profile.get().musicVol / 7; },
+
+  // SETTINGS > MUSIC (0-10).
+  applyVolume() {
+    if (this.out && !this.paused) this.out.gain.setTargetAtTime(this.level, Sfx.ctx.currentTime, 0.03);
+  },
 
   LOOKAHEAD: 0.12,    // seconds of audio scheduled in advance
   TICK_MS: 25,
@@ -76,7 +82,7 @@ const Music = {
     if (!this.playing || !this.paused) return;
     this.paused = false;
     this.nextTime = 0; // pick up from the saved step, starting now
-    if (this.out) this.out.gain.setTargetAtTime(this.volume, Sfx.ctx.currentTime, 0.03);
+    if (this.out) this.out.gain.setTargetAtTime(this.level, Sfx.ctx.currentTime, 0.03);
   },
 
   ensureTimer() {
@@ -88,7 +94,7 @@ const Music = {
   build() {
     const ctx = Sfx.ctx;
     this.out = ctx.createGain();
-    this.out.gain.value = this.volume;
+    this.out.gain.value = this.level;
     // Big chords (many notes at once) would clip; the compressor tames them.
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
