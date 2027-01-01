@@ -3,6 +3,7 @@
 // Music.forScene(scene, song) to play while that scene runs. Songs loop forever.
 // Notes are scheduled a little ahead of time so playback stays steady even when
 // a frame runs long.
+// playOnce(song) plays a song a single time; a play() during it waits its turn.
 
 const Music = {
   song: null,
@@ -15,6 +16,8 @@ const Music = {
   nextTime: 0,        // AudioContext time of that step
   timer: null,
   stopTimer: null,
+  once: false,        // stop (or go on to `after`) at the end of the song
+  after: null,
   volume: 0.55,
   get level() { return this.volume * Profile.get().musicVol / 7; },
 
@@ -38,17 +41,30 @@ const Music = {
     // Cancel the pending stop so a shared song keeps going.
     clearTimeout(this.stopTimer);
     this.stopTimer = null;
+    // A play-once song finishes first; this one comes right after it.
+    if (this.playing && this.once && this.song !== song) {
+      this.after = song;
+      if (this.paused) this.resume();
+      return;
+    }
     if (this.playing && this.song === song) {
       if (this.paused) this.resume();
       return;
     }
-    if (this.playing) this.stopNow();
+    if (this.playing || this.out) this.stopNow();
     this.paused = false;
     this.song = song;
     this.playing = true;
     this.step = 0;
     this.nextTime = 0;
     this.ensureTimer();
+  },
+
+  playOnce(song) {
+    clearTimeout(this.stopTimer);
+    this.stopNow();
+    this.play(song);
+    this.once = true;
   },
 
   // Stop shortly after, unless start() is called again first.
@@ -60,6 +76,8 @@ const Music = {
   stopNow() {
     this.playing = false;
     this.paused = false;
+    this.once = false;
+    this.after = null;
     clearInterval(this.timer);
     this.timer = null;
     if (this.out) {
@@ -164,6 +182,19 @@ const Music = {
       });
       this.nextTime += stepDur;
       this.step = (this.step + 1) % this.song.steps;
+      if (this.step === 0 && this.once) {
+        // The end of a play-once song: let the last notes ring, then go on.
+        const next = this.after;
+        this.once = false;
+        this.playing = false;
+        clearInterval(this.timer);
+        this.timer = null;
+        this.stopTimer = setTimeout(() => {
+          this.stopNow();
+          if (next) this.play(next);
+        }, 300);
+        return;
+      }
     }
   },
 
@@ -246,6 +277,9 @@ const Music = {
         break;
       case 'tomL':  this.osc('sine', 140, 80, t, 0.25, 0.6 * v, dest); break;
       case 'tomH':  this.osc('sine', 220, 130, t, 0.2, 0.55 * v, dest); break;
+      case 'kick808': this.osc('sine', 120, 38, t, 0.6, 0.9 * v, dest); break;
+      case 'snap':  this.noise(t, 0.05, 0.4 * v, 2400, 'bandpass', dest, 2.5); break;
+      case 'shaker': this.noise(t, 0.07, 0.16 * v, 6000, 'bandpass', dest, 0.8); break;
       case 'crash': this.noise(t, 1.0, 0.25 * v, 5000, 'highpass', dest); break;
     }
   },
@@ -293,6 +327,10 @@ const Music = {
       o.start(t); o.stop(t + hold + 0.1);
       lfo.start(t); lfo.stop(t + hold + 0.1);
       this.noise(t, 0.05, 0.04 * v, f * 2, 'bandpass', dest, 2);
+    } else if (inst === 'sub') {
+      // Deep, round sine bass.
+      const len = Math.max(dur * 0.95, 0.08);
+      this.voice([['sine', 1, 0.5], ['triangle', 2, 0.05]], f, t, v, 0.008, len, Math.max(len * 3, 1), dest);
     } else if (inst === 'bass') {
       // Sawtooth through a lowpass that snaps shut.
       const ctx = Sfx.ctx;

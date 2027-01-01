@@ -16,14 +16,15 @@ const KEY_BINDINGS = (() => {
     left: ['LEFT'], right: ['RIGHT'], up: ['UP'], down: ['DOWN'],
     attack: ['SPACE', 'J'], dash: ['SHIFT'], pause: ['ESC'], shaders: ['V'],
     pegasus: ['P'], nextWeapon: ['TAB'], spawn: ['Y'],
+    loot0: ['COMMA'], loot1: ['PERIOD'], loot2: ['FORWARD_SLASH'],   // level-up items
   };
-  // Runes: their letter (if they have one) and their number, 1-9.
+  // Runes: their letter (if they have one) and their number or symbol key.
   RUNE_ORDER.forEach((r, i) => {
-    b['rune_' + r] = [RUNE_DIGITS[i]];
+    b['rune_' + r] = RUNE_KEYS[i].slice();
     if (/^[A-Z]$/.test(RUNES[r].key)) b['rune_' + r].push(RUNES[r].key);
   });
   WEAPON_ORDER.forEach(w => { b['weapon_' + w] = []; });
-  Object.entries(WEAPON_HOTKEYS).forEach(([k, w]) => b['weapon_' + w].push(k));
+  Object.entries(WEAPON_HOTKEYS).forEach(([k, w]) => b['weapon_' + w].push(k === '0' ? 'ZERO' : k));
   return b;
 })();
 

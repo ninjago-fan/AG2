@@ -79,8 +79,9 @@ class WardrobeScene extends Phaser.Scene {
       const letter = slot.slice(6);
       const colors = {};
       SKIN_PARTS.forEach(([l]) => { colors[l] = this.color(l); });
-      const i = SKIN_PALETTE.indexOf(colors[letter]);
-      colors[letter] = SKIN_PALETTE[(i + d + SKIN_PALETTE.length) % SKIN_PALETTE.length];
+      const list = skinPalette(letter);
+      const i = list.indexOf(colors[letter]);
+      colors[letter] = list[(i + d + list.length) % list.length];
       SKINS.custom.colors = colors;
       p.customColors = colors;
       p.skin = 'custom';

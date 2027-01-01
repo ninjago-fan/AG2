@@ -179,6 +179,15 @@ Object.assign(GameScene.prototype, {
           damage: Math.max(1, damage - 1), knockback: weapon.knockback, lifetime: weapon.lifetime, weaponKey: key,
         });
       });
+    } else if (key === 'bananaGun') {
+      for (let i = 1; i <= sp; i++) {
+        const a = baseA + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16;
+        new Projectile(this, x, y, {
+          group: this.playerProjectiles, texture: 'p_banana', dir: Math.cos(a) < 0 ? -1 : 1, spin: 700,
+          vx: Math.cos(a) * weapon.speed, vy: Math.sin(a) * weapon.speed,
+          damage, knockback: weapon.knockback, lifetime: weapon.lifetime, weaponKey: key,
+        });
+      }
     } else if (key === 'throwingAxe') {
       for (let i = 1; i <= sp; i++) {
         const vx = f * (weapon.speed * (0.6 + i * 0.25));
@@ -219,8 +228,15 @@ Object.assign(GameScene.prototype, {
     const s = this.state;
     const i = this.levelIndex;
     const st = storyOf(i);
+    if (s.custom) {
+      this.banner('LEVEL COMPLETE!', 'YOU BEAT YOUR OWN LEVEL', 1800);
+      this.time.delayedCall(2000, () => this.leaveTo('CreatorScene', { level: s.custom }));
+      return;
+    }
     const firstTime = !s.completed.includes(i);
     if (firstTime) s.completed.push(i);
+    const hardFirst = this.hard && !s.hardDone.includes(i);
+    if (hardFirst) { s.hardDone.push(i); this.addGold(50); }
     if (i === s.unlocked && i + 1 < LEVELS.length) s.unlocked = i + 1;
     const lastOfStory = i === st.first + st.count - 1;
     const go = fn => this.time.delayedCall(2000, () => {
@@ -245,7 +261,7 @@ Object.assign(GameScene.prototype, {
       }));
       return;
     }
-    this.banner('LEVEL COMPLETE!', saved ? 'PROGRESS SAVED' : 'COULD NOT SAVE', 1800);
+    this.banner(this.hard ? 'HARD MODE COMPLETE!' : 'LEVEL COMPLETE!', !saved ? 'COULD NOT SAVE' : hardFirst ? 'PROGRESS SAVED. BONUS GOLD!' : firstTime ? 'HARD MODE UNLOCKED ON THE MAP' : 'PROGRESS SAVED', 1800);
     go(() => this.leaveTo('MapScene', { justDone: i }));
   },
 
@@ -274,15 +290,15 @@ Object.assign(GameScene.prototype, {
 
   // ------------------------------------------------------------ peeks
 
-  // In every level the final boss of the story (and the next story's) peeks
-  // out at you once or twice before you meet them.
+  // The final boss of the story (and the next story's) hides along the way and
+  // peeks out at random spots (see peek in GameMega.js).
   setupPeeks() {
     this.peeks = [];
-    if (this.inBonus || this.state.sandbox || this.checkpoint || !this.arena) return;
+    if (this.inBonus || this.state.custom || this.checkpoint || !this.arena) return;
     const st = storyOf(this.levelIndex);
     const who = st.peeks.filter(b => b !== this.level.boss);
     if (!who.length) return;
-    [0.3, 0.62].forEach((f, i) => {
+    [0.15 + Math.random() * 0.25, 0.48 + Math.random() * 0.25].forEach((f, i) => {
       this.peeks.push({ x: this.level.width * TILE * f, boss: who[i % who.length], done: false });
     });
   },
@@ -293,27 +309,6 @@ Object.assign(GameScene.prototype, {
       if (p.done || this.player.x < p.x) return;
       p.done = true;
       this.peek(p.boss);
-    });
-  },
-
-  peek(boss) {
-    const cam = this.cameras.main;
-    const x = cam.scrollX + cam.width - 70, y = 70;
-    const face = this.add.image(x, y + 20, BOSS_FACES[boss]).setDepth(-5).setAlpha(0).setFlipX(true);
-    const scale = Math.min(1.5, 48 / face.height);
-    face.setScale(scale);
-    if (boss === 'masterOfSpirits') face.setTint(0xb8fff0);
-    const line = Phaser.Utils.Array.GetRandom(PEEK_LINES[boss]);
-    Sfx.play('ghost');
-    this.fx('shadow', x, y, 14);
-    this.tweens.add({ targets: face, y, alpha: 0.9, duration: 400, ease: 'Back.out' });
-    const words = pixelText(this, x - 20, y - 36, ENEMIES[boss].name + ':\n' + line, { origin: [1, 0.5], tint: 0xffe080 })
-      .setDepth(30).setAlpha(0);
-    words.setMaxWidth(220);
-    this.tweens.add({ targets: words, alpha: 1, duration: 300, delay: 300 });
-    this.time.delayedCall(2600, () => {
-      this.fx('smoke', face.x, face.y, 16);
-      this.tweens.add({ targets: [face, words], alpha: 0, duration: 300, onComplete: () => { face.destroy(); words.destroy(); } });
     });
   },
 

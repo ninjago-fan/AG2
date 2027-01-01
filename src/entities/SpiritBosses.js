@@ -310,6 +310,9 @@ const BOSS_CONFIGS = {
   underlord:       { body: [26, 46, 8, 7], move: 'walk', speed: 30, teleports: true, attacks: [{ kind: 'ring', tex: 'dark_orb', n: 14 }, { kind: 'teleport' }, { kind: 'rain', tex: 'fireball', n: 10 }, { kind: 'summon', type: 'darkGuard', count: 1, max: 2 }, { kind: 'laser' }, { kind: 'homing', tex: 'dark_orb', n: 4 }, { kind: 'lightning' }] },
 };
 
+// The bosses of the ten newest stories (newstories.js).
+Object.assign(BOSS_CONFIGS, BOSS_CONFIGS_MORE);
+
 class CustomBoss extends Boss {
   constructor(scene, x, y, type) {
     super(scene, x, y, type, type + '1');

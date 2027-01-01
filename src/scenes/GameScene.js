@@ -6,7 +6,13 @@ class GameScene extends Phaser.Scene {
     this.state = this.registry.get('state');
     this.inBonus = !!this.state.inBonus;
     this.levelIndex = this.state.level;
-    this.level = this.inBonus ? BONUS_LEVEL : LEVELS[this.levelIndex];
+    this.level = this.inBonus ? BONUS_LEVEL : (this.state.custom ? customLevel(this.state.custom) : LEVELS[this.levelIndex]);
+    this.hard = !!this.state.hard && !this.inBonus;   // hard mode (picked on the map)
+    if (this.hard) {
+      const d = this.level.difficulty;
+      this.level = Object.assign({}, this.level, { difficulty: Object.assign({}, d, { enemySpeed: d.enemySpeed * HARD_MODE.speed, fireRate: d.fireRate * HARD_MODE.fireRate }) });
+    }
+    GameState.syncRuneHp(this.state);
 
     // A checkpoint is set when a boss fight starts, so dying to the boss puts
     // you back at the arena instead of the start of the level.
@@ -23,6 +29,7 @@ class GameScene extends Phaser.Scene {
     this.completing = false;
     this.melee = null;
     this.boss = null;
+    this.bosses = [];
     this.portal = null;
     this.chest = null;
     this.bossStarted = false;
@@ -30,6 +37,10 @@ class GameScene extends Phaser.Scene {
     this.arena = this.level.boss ? { left: (this.level.width - ARENA_WIDTH) * TILE, right: this.worldW } : null;
     this.powerReady = {};     // time each superpower can be used again
     RUNE_ORDER.forEach(r => { this.powerReady[r] = 0; });
+    this.lootReady = new Array(LOOT_SLOTS).fill(0);
+    this.peels = [];
+    this.giantUntil = this.regenUntil = this.regenAt = this.confusedUntil = this.nextConfuse = this.foodAt = 0;
+    this.giant = null;
     this.timeStopUntil = 0;   // time rune / time freeze apple
     this.tornadoes = [];
     this.voidPulseUntil = 0;
@@ -90,8 +101,8 @@ class GameScene extends Phaser.Scene {
 
     if (this.inBonus) this.banner('BONUS LEVEL', `GRAB ALL YOU CAN IN ${this.level.timeLimit} SECONDS`, 1800);
     else if (this.checkpoint) this.banner('TRY AGAIN!', this.boss ? this.boss.def.name : '', 1200);
-    else this.banner(levelLabel(this.levelIndex), this.level.name.toUpperCase(), 1800);
-    if (this.state.sandbox) this.toast('SANDBOX', InputMode.ipad ? 'TAP MOB TO SPAWN A MOB' : 'PRESS Y TO SPAWN A MOB');
+    else this.banner(this.state.custom ? 'YOUR LEVEL' : (this.hard ? 'HARD MODE ' : '') + levelLabel(this.levelIndex), this.level.name.toUpperCase(), 1800);
+    if (this.state.sandbox && !this.state.custom) this.toast('SANDBOX', InputMode.ipad ? 'TAP MOB TO SPAWN A MOB' : 'PRESS Y TO SPAWN A MOB');
   }
 
   // ---------------------------------------------------------------- setup
@@ -156,6 +167,7 @@ class GameScene extends Phaser.Scene {
       glitch: make([0xff3ad0, 0x00e0ff, 0x1a1c2c], { gravityY: 0, lifespan: { min: 120, max: 300 } }),
       zap: make([0xfff2a0, 0xffffff, 0xffcd3a], { speed: { min: 60, max: 200 }, gravityY: 0, lifespan: { min: 100, max: 220 } }),
       amethyst: make([0xb44cff, 0xe0b0ff, 0x6a2aa8]),
+      feathers: make([0xffffff, 0xf8f4e8, 0xe8dcc0], { speed: { min: 20, max: 80 }, gravityY: 60, lifespan: { min: 500, max: 900 } }),
       confetti: make([0xe43b44, 0xffcd3a, 0x4fc24a, 0x4dd2ff, 0xff5a8a, 0xb44cff, 0xffffff], {
         speed: { min: 60, max: 200 }, gravityY: 260, lifespan: { min: 600, max: 1100 }, scale: { start: 1.2, end: 0.6 },
       }),
@@ -223,6 +235,11 @@ class GameScene extends Phaser.Scene {
         } else if (ch === 'K') {
           this.boss = new BOSS_CLASSES[this.level.boss](this, x, cy);
           if (this.boss.collidesWithTiles) this.boss.placeOnGround(bottom);
+          this.bosses.unshift(this.boss);
+        } else if (ch === '&' && this.level.boss2) {
+          const second = new BOSS_CLASSES[this.level.boss2](this, x, cy);
+          if (second.collidesWithTiles) second.placeOnGround(bottom);
+          this.bosses.push(second);
         } else if (ENEMY_CHARS[ch]) {
           const type = ENEMY_CHARS[ch];
           const e = new ENEMY_CLASSES[type](this, x, FLYING_ENEMIES.includes(type) ? cy : bottom - 8);
@@ -261,7 +278,8 @@ class GameScene extends Phaser.Scene {
   createCompanions() {
     const { x, y } = this.spawnPoint;
     this.pets = Pets.active(this.state).map((k, i) => new Pet(this, x - 16 - i * 12, y, k, i));
-    if (Pets.hasPegasus(this.state)) this.pegasus = new Pegasus(this, x - 26, y - 34);
+    const ride = Pets.ride(this.state);
+    if (ride) this.pegasus = new Pegasus(this, x - 26, y - 34, ride);
   }
 
   createColliders() {
@@ -319,6 +337,8 @@ class GameScene extends Phaser.Scene {
     e.hurt(proj.damage, proj.dir, proj.knockback);
     if (proj.fromPet) this.trackDaily('petHit');
     if (proj.weaponKey) this.onWeaponHit(e, proj.weaponKey, proj.damage, proj.dir);
+    if (proj.burn && e.active && !e.dying) e.ignite(proj.burn);
+    if (proj.weaponKey === 'bananaGun') this.dropPeel(e.x, e.y, proj.damage);
     if (proj.freeze && e.active && !e.dying) {
       e.immobilize(proj.freeze, 'ice');
       this.fx('ice', e.x, e.y, 8);
@@ -402,6 +422,9 @@ class GameScene extends Phaser.Scene {
       this.state.time += delta;
       this.updateWeaponKeys();
       this.updatePowers(time);
+      this.updateLoot(time);
+      this.updatePeels(time);
+      if (this.pegasus && this.player.riding) this.ridePower(this.pegasus, time);
       if (c.pressed('pegasus')) this.togglePegasus(time);
       if (c.pressed('spawn')) this.sandboxSpawn();
     }
@@ -752,6 +775,7 @@ class GameScene extends Phaser.Scene {
 
   damagePlayer(amount, fromX) {
     const time = this.time.now;
+    amount += this.extraHurt();
     if (this.completing || this.player.isInvulnerable(time)) return;
     if (this.state.god) {
       this.player.onHurt(time, fromX);
@@ -805,6 +829,9 @@ class GameScene extends Phaser.Scene {
       if (this.pegasus) this.pegasus.mode = 'follow';
     }
     Sfx.play('death');
+    // Lost to the boss: the fail song, once. Then the boss song comes back.
+    if (this.bossStarted) Music.playOnce(SONGS.fail);
+    this.updateGiant(Infinity);
     this.cameras.main.shake(250, 0.015);
     this.fx('blood', this.player.x, this.player.y, 16);
     Profile.save();
@@ -834,8 +861,8 @@ class GameScene extends Phaser.Scene {
     });
   }
 
-  // Loot pops out and lands in a neat line on the ground, then stays put
-  // just like the coins that were already in the level.
+  // Loot pops out and lands in a little heap: things on the ground may lie on
+  // top of each other.
   dropLoot(enemy) {
     const d = enemy.def;
     const between = range => (range ? Phaser.Math.Between(range[0], range[1]) : 0);
@@ -853,9 +880,9 @@ class GameScene extends Phaser.Scene {
       const missing = RUNE_ORDER.find(r => !this.state.runes.includes(r));
       if (missing && Math.random() < 0.4) drops.push(['rune', { rune: missing }]);
     }
-    const spacing = 11;
-    drops.forEach(([kind, opts], i) => {
-      let tx = enemy.x + (i - (drops.length - 1) / 2) * spacing;
+    const spread = Math.min(70, 4 + drops.length * 1.6);
+    drops.forEach(([kind, opts]) => {
+      let tx = enemy.x + (Math.random() * 2 - 1) * spread;
       if (this.arena && enemy.isBoss) tx = Phaser.Math.Clamp(tx, this.arena.left + 12, this.arena.right - 12);
       new Pickup(this, enemy.x, enemy.y - 4, kind, Object.assign({ dropped: true, toX: tx }, opts || {}));
     });
@@ -866,7 +893,7 @@ class GameScene extends Phaser.Scene {
   trackDaily(event, amount = 1) {
     Daily.track(event, amount).forEach(t => {
       Sfx.play('task');
-      this.toast('DAILY TASK DONE!', t.text);
+      this.toast(t.weekly ? 'WEEKLY TASK DONE! +3 STARS' : 'DAILY TASK DONE!', t.text);
     });
   }
 
@@ -891,24 +918,37 @@ class GameScene extends Phaser.Scene {
 
   startBoss(time) {
     this.bossStarted = true;
-    this.boss.activate(time);
+    this.bosses.forEach(b => b.activate(time));
     Sfx.play('bossRoar');
     Music.play(SONGS.boss);
     this.cameras.main.shake(400, 0.01);
-    this.banner(this.boss.def.name, 'BOSS FIGHT!', 1600);
+    this.banner(this.bosses.map(b => b.def.name).join(' + '), this.bosses.length > 1 ? 'DOUBLE BOSS FIGHT!' : 'BOSS FIGHT!', 1600);
     this.registry.set('checkpoint', { level: this.levelIndex, x: this.arena.left + 24 });
     this.registry.set('levelStart', GameState.clone(this.state));
     this.updateBossBar();
   }
 
   updateBossBar() {
-    const b = this.boss;
-    const show = b && b.active && !b.dying && this.bossStarted;
-    this.registry.set('boss', show ? { name: b.def.name, hp: Math.max(0, b.hp), max: b.maxHp } : null);
+    const alive = this.bossStarted ? this.livingBosses() : [];
+    this.registry.set('boss', alive.length ? {
+      name: alive.map(b => b.def.name).join(' + '),
+      hp: alive.reduce((n, b) => n + Math.max(0, b.hp), 0),
+      max: this.bosses.reduce((n, b) => n + b.maxHp, 0),
+    } : null);
   }
 
   onBossDefeated(boss) {
-    Music.play(SONGS.level);
+    this.onKill(boss);
+    const left = this.livingBosses().filter(b => b !== boss);
+    if (left.length) {
+      // One down: the other one fights on.
+      this.trackDaily('boss');
+      this.updateBossBar();
+      this.banner('ONE DOWN!', left.map(b => b.def.name).join(' + ') + ' IS STILL STANDING', 1400);
+      return;
+    }
+    Music.playOnce(SONGS.bossDefeat);
+    Music.play(SONGS.level);    // comes on when the victory song is over
     this.registry.set('boss', null);
     this.registry.set('checkpoint', null);
     this.trackDaily('boss');
@@ -939,17 +979,18 @@ class GameScene extends Phaser.Scene {
     switch (item.kind) {
       case 'coin':
         Sfx.play('coin');
-        s.gold += item.value || 1;
-        if (item.value > 1) this.floatText(item.x, item.y - 8, '+' + item.value, 0xffe080);
+        {
+          const got = this.addGold(item.value || 1);
+          if (got > 1) this.floatText(item.x, item.y - 8, '+' + got, 0xffe080);
+        }
         this.addScore(10);
         this.fx('gold', item.x, item.y, 4);
         this.trackDaily('coin');
         break;
       case 'gem':
         Sfx.play('gem');
-        s.gold += 5;
         this.addScore(50);
-        this.floatText(item.x, item.y - 8, '+5 GOLD', 0x80e0ff);
+        this.floatText(item.x, item.y - 8, '+' + this.addGold(5) + ' GOLD', 0x80e0ff);
         this.fx('crystal', item.x, item.y, 8);
         this.trackDaily('gem');
         break;
@@ -1002,6 +1043,7 @@ class GameScene extends Phaser.Scene {
   collectRune(rune, x, y) {
     const def = RUNES[rune];
     if (!this.state.runes.includes(rune)) this.state.runes.push(rune);
+    GameState.syncRuneHp(this.state);
     Sfx.play('rune');
     this.fx('gold', x, y, 20);
     this.fx(def.fx, x, y, 20);
@@ -1071,7 +1113,7 @@ class GameScene extends Phaser.Scene {
       this.chest.setTexture('chest_open');
       Sfx.play('chest');
       this.fx('gold', this.chest.x, this.chest.y - 6, 30);
-      s.gold += 25;
+      this.addGold(25);
       this.addScore(500, this.chest.x, this.chest.y - 20);
     } else {
       Sfx.play('pause');

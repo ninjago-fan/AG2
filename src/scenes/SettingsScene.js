@@ -36,15 +36,31 @@ class SettingsScene extends Phaser.Scene {
         },
       });
     });
-    if (!p.codes.length) this.hint = pixelText(this, W / 2, 200, 'FIND THE TRADER ON THE MAP FOR SECRET REWARDS...', { origin: 0.5, tint: 0x8a6ab8 });
+    // Link a rune to a movement: doing the movement casts the rune too.
+    const runes = [null].concat(RUNE_ORDER);
+    RUNE_LINK_MOVES.forEach(m => this.options.splice(4 + RUNE_LINK_MOVES.indexOf(m), 0, {
+      label: () => `RUNE ON ${m.toUpperCase()}: ` + (p.runeLinks[m] ? RUNES[p.runeLinks[m]].name : 'NONE'),
+      change: d => { p.runeLinks[m] = runes[(runes.indexOf(p.runeLinks[m]) + d + runes.length) % runes.length]; },
+    }));
+    if (!p.codes.length) this.hint = pixelText(this, W / 2, 212, 'FIND THE TRADER ON THE MAP FOR SECRET REWARDS...', { origin: 0.5, tint: 0x8a6ab8 });
 
-    this.texts = this.options.map((o, i) => {
-      const y = 50 + i * 20;
-      makeButton(this, 30, y, 22, 16, '<', () => { this.index = i; this.change(-1); });
-      makeButton(this, 450, y, 22, 16, '>', () => { this.index = i; this.change(1); });
-      this.add.zone(W / 2, y, 380, 18).setInteractive().on('pointerdown', () => { this.index = i; this.change(1); });
-      return pixelText(this, 50, y, '', { origin: [0, 0.5] }).setMaxWidth(390);
+    // Eight rows are on screen; the list scrolls when there are more.
+    this.top = 0;
+    this.rows = Math.min(8, this.options.length);
+    const pick = (k, d) => { this.index = this.top + k; this.change(d); };
+    this.texts = Array.from({ length: this.rows }, (v, k) => {
+      const y = 46 + k * 23;
+      makeButton(this, 26, y, 22, 16, '<', () => pick(k, -1));
+      makeButton(this, 444, y, 22, 16, '>', () => pick(k, 1));
+      this.add.zone(W / 2, y, 380, 20).setInteractive().on('pointerdown', () => pick(k, 1));
+      return pixelText(this, 44, y, '', { origin: [0, 0.5] }).setMaxWidth(384);
     });
+    if (this.options.length > this.rows) {
+      makeButton(this, 468, 60, 16, 40, '^', () => this.scroll(-1));
+      makeButton(this, 468, 190, 16, 40, 'V', () => this.scroll(1));
+      this.bar = this.add.rectangle(468, 0, 6, 20, 0xffcd3a);
+      this.input.on('wheel', (pt, o, dx, dy) => this.scroll(dy > 0 ? 1 : -1));
+    }
     makeButton(this, W / 2, 252, 110, 18, 'DONE', () => this.leave());
     pixelText(this, W / 2, 238, InputMode.ipad ? 'TAP A SETTING TO CHANGE IT' : 'UP/DOWN PICK  LEFT/RIGHT CHANGE  ESC DONE', { origin: 0.5, tint: 0x8a8a9a });
 
@@ -68,8 +84,17 @@ class SettingsScene extends Phaser.Scene {
     this.refresh();
   }
 
+  scroll(d) {
+    this.index = Phaser.Math.Clamp(this.index + d, 0, this.options.length - 1);
+    Sfx.play('select');
+    this.refresh();
+  }
+
   refresh() {
-    this.texts.forEach((t, i) => t.setText(this.options[i].label()).setTint(i === this.index ? 0xffffff : 0x9a9a9a));
+    if (this.index < this.top) this.top = this.index;
+    if (this.index >= this.top + this.rows) this.top = this.index - this.rows + 1;
+    this.texts.forEach((t, k) => t.setText(this.options[this.top + k].label()).setTint(this.top + k === this.index ? 0xffffff : 0x9a9a9a));
+    if (this.bar) this.bar.setY(92 + 66 * this.index / (this.options.length - 1));
   }
 
   leave() {

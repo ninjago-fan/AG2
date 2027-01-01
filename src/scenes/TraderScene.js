@@ -18,16 +18,16 @@ class TraderScene extends Phaser.Scene {
     this.time.addEvent({ delay: 300, loop: true, callback: () => this.fx() });
     this.speech = pixelText(this, 18, 176, '', { tint: 0xffe080 }).setMaxWidth(120);
 
-    pixelText(this, 150, 44, 'HIS CLUES:', { tint: 0x9a9a9a });
+    pixelText(this, 150, 40, 'HIS CLUES:', { tint: 0x9a9a9a });
     this.rows = TRADER_CODES.map((c, i) => {
-      const y = 60 + i * 30;
-      this.add.rectangle(310, y + 6, 320, 26, 0x10101c, 0.85).setStrokeStyle(1, 0x4a4a6a);
-      const clue = pixelText(this, 156, y, "'" + c.statement + "'", { tint: 0xffffff });
-      const reward = pixelText(this, 156, y + 11, '', { tint: 0x80e0ff }).setMaxWidth(300);
+      const y = 53 + i * 21;
+      this.add.rectangle(310, y + 8, 326, 20, 0x10101c, 0.85).setStrokeStyle(1, 0x4a4a6a);
+      const clue = pixelText(this, 152, y, "'" + c.statement + "'", { tint: 0xffffff });
+      const reward = pixelText(this, 152, y + 9, '', { tint: 0x80e0ff });
       return { c, clue, reward };
     });
 
-    makeButton(this, 240, 228, 170, 20, 'TELL HIM A CODE', () => this.ask(), { tint: 0xffcd3a });
+    makeButton(this, 240, 234, 170, 16, 'TELL HIM A CODE', () => this.ask(), { tint: 0xffcd3a });
     makeButton(this, 420, 252, 100, 18, 'BACK TO MAP', () => this.leave());
     pixelText(this, 240, 252, InputMode.ipad ? '' : 'ENTER: TELL A CODE   ESC: BACK', { origin: 0.5, tint: 0x7a7a8a });
     this.input.keyboard.on('keydown-ENTER', () => this.ask());
@@ -49,7 +49,7 @@ class TraderScene extends Phaser.Scene {
   refresh() {
     this.rows.forEach(r => {
       const got = this.profile.codes.includes(r.c.id);
-      r.reward.setText(got ? 'GOT IT: ' + r.c.reward : '???').setTint(got ? 0x80ff80 : 0x6a6a7a);
+      r.reward.setText(got ? 'GOT IT: ' + (r.c.short || r.c.reward) : '???').setTint(got ? 0x80ff80 : 0x6a6a7a);
     });
   }
 

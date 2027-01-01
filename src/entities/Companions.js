@@ -6,12 +6,16 @@
 //   follow - flies near you, waiting (it can't be hurt)
 //   ridden - you're on its back (hits take its hearts first)
 //   resting- lost all its hearts; flies off and comes back later
+// Every other ride (RIDES in gear.js) works the same way, with its own
+// picture, speed and power (GameScene.ridePower).
 class Pegasus extends Phaser.GameObjects.Sprite {
-  constructor(scene, x, y) {
-    super(scene, x, y, 'pegasus1');
+  constructor(scene, x, y, ride = 'pegasus') {
+    super(scene, x, y, RIDES[ride].tex + '1');
     scene.add.existing(this);
-    this.setDepth(9).play('pegasus_fly');
-    this.hearts = PEGASUS.hearts;
+    this.def = RIDES[ride];
+    this.setDepth(9).play(this.def.anim);
+    this.hearts = this.def.hearts;
+    this.nextPower = 0;
     this.mode = 'follow';
     this.returnAt = 0;
     this.t = Math.random() * 10;
@@ -25,22 +29,22 @@ class Pegasus extends Phaser.GameObjects.Sprite {
       this.setPosition(b.center.x - pl.facing * 3, b.bottom - 8).setFlipX(pl.facing < 0).setAlpha(pl.alpha);
       if (b.blocked.down) {
         if (this.anims.isPlaying && Math.abs(b.velocity.x) < 5) this.anims.stop();
-        if (!this.anims.isPlaying && Math.abs(b.velocity.x) >= 5) this.play('pegasus_fly');
-        if (!this.anims.isPlaying) this.setTexture('pegasus2');
+        if (!this.anims.isPlaying && Math.abs(b.velocity.x) >= 5) this.play(this.def.anim);
+        if (!this.anims.isPlaying) this.setTexture(this.def.tex + '2');
       } else if (!this.anims.isPlaying) {
-        this.play('pegasus_fly');
+        this.play(this.def.anim);
       }
       return;
     }
-    if (!this.anims.isPlaying) this.play('pegasus_fly');
+    if (!this.anims.isPlaying) this.play(this.def.anim);
     this.setAlpha(1);
     if (this.mode === 'resting') {
       if (time > this.returnAt) {
         this.mode = 'follow';
-        this.hearts = PEGASUS.hearts;
+        this.hearts = this.def.hearts;
         const cam = this.scene.cameras.main;
         this.setPosition(cam.scrollX + 20, cam.scrollY - 20);
-        Sfx.play('neigh');
+        Sfx.play(this.def.sfx);
       } else {
         this.y -= delta * 0.12;
         return;
@@ -56,7 +60,7 @@ class Pegasus extends Phaser.GameObjects.Sprite {
 
   rest(time) {
     this.mode = 'resting';
-    this.returnAt = time + PEGASUS.restTime;
+    this.returnAt = time + this.def.restTime;
   }
 }
 

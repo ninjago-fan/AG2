@@ -19,7 +19,7 @@ class WinScene extends Phaser.Scene {
     this.add.image(W / 2, 180, 'chest_open').setScale(4);
     const title = pixelText(this, W / 2, 44, 'YOU WIN!', { scale: 5, origin: 0.5, tint: 0xffcd3a });
     this.tweens.add({ targets: title, scale: 5.4, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    pixelText(this, W / 2, 82, 'ALL TEN TREASURES ARE YOURS. TIME IS SAFE AGAIN!', { origin: 0.5 });
+    pixelText(this, W / 2, 82, 'ALL ' + LEVELS.length + ' TREASURES ARE YOURS. EVERYTHING IS SAFE AGAIN!', { origin: 0.5 });
     pixelText(this, W / 2, 102, 'FINAL SCORE ' + score, { scale: 2, origin: 0.5 });
     pixelText(this, W / 2, 120, 'TIME ' + formatTime(this.result.time), { origin: 0.5, tint: 0xb0d0ff });
     pixelText(this, W / 2, 132, 'BEST ' + Math.max(score, SaveManager.getBest()), { origin: 0.5, tint: 0xffcd3a });

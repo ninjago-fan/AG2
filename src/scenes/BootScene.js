@@ -411,7 +411,7 @@ const SPRITES = {
 };
 
 // 5x7 font, one byte per column, bit 0 = top row.
-const FONT_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!.,:-+/?%'()<>^";
+const FONT_CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!.,:-+/?%'()<>^_=[]\\;`*#&\"@";
 const FONT_GLYPHS = {
   ' ': [0, 0, 0, 0, 0],
   A: [0x7C, 0x12, 0x11, 0x12, 0x7C], B: [0x7F, 0x49, 0x49, 0x49, 0x36],
@@ -440,6 +440,12 @@ const FONT_GLYPHS = {
   '(': [0x00, 0x1C, 0x22, 0x41, 0x00], ')': [0x00, 0x41, 0x22, 0x1C, 0x00],
   '<': [0x08, 0x14, 0x22, 0x41, 0x00], '>': [0x00, 0x41, 0x22, 0x14, 0x08],
   '^': [0x08, 0x04, 0x02, 0x04, 0x08],
+  _: [0x40, 0x40, 0x40, 0x40, 0x40], '=': [0x14, 0x14, 0x14, 0x14, 0x14],
+  '[': [0x00, 0x7F, 0x41, 0x41, 0x00], ']': [0x00, 0x41, 0x41, 0x7F, 0x00],
+  '\\': [0x02, 0x04, 0x08, 0x10, 0x20], ';': [0x00, 0x56, 0x36, 0x00, 0x00],
+  '`': [0x00, 0x01, 0x02, 0x04, 0x00], '*': [0x14, 0x08, 0x3E, 0x08, 0x14],
+  '#': [0x14, 0x7F, 0x14, 0x7F, 0x14], '&': [0x36, 0x49, 0x55, 0x22, 0x50],
+  '"': [0x00, 0x07, 0x00, 0x07, 0x00], '@': [0x32, 0x49, 0x79, 0x41, 0x3E],
 };
 
 // Background colours per theme (0 meadow, 1 cave, 2 castle, 3 volcano, 4 sky vault,
@@ -1199,12 +1205,12 @@ function ensurePlayerTextures(scene, skinKey, armorKey, acc) {
     const grid = [];
     for (let y = 0; y < rows.length + PLAYER_PAD; y++) grid.push(new Array(width).fill(null));
     rows.forEach((r, y) => [...r].forEach((ch, x) => { grid[y + PLAYER_PAD][x] = pal[ch] || null; }));
-    ['hat', 'neck', 'face'].forEach((slot, i) => {
-      const art = ACCESSORY_ART[slot][parts[i]];
+    const extras = (SKINS[skin].art && SKIN_ART[SKINS[skin].art]) || [];
+    extras.concat(['hat', 'neck', 'face'].map((slot, i) => ACCESSORY_ART[slot][parts[i]])).forEach(art => {
       if (!art) return;
       art.rows.forEach((r, dy) => [...r].forEach((ch, dx) => {
         const y = ay + PLAYER_PAD + art.oy + dy, x = ax + art.ox + dx;
-        if (PAL[ch] && grid[y] && x >= 0 && x < width) grid[y][x] = PAL[ch];
+        if (pal[ch] && grid[y] && x >= 0 && x < width) grid[y][x] = ch === 'H' ? pal.H : PAL[ch];
       }));
     });
     drawColorGrid(scene.textures, prefix + '_' + f, grid);

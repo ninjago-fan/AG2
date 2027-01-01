@@ -23,6 +23,9 @@ const GameState = {
       seenStory: [],        // levels whose cutscene has played this run
       unlocked: 0,          // furthest level you may play (index into LEVELS)
       completed: [],        // levels you have finished at least once
+      hardDone: [],         // levels you have finished in hard mode
+      hard: false,          // playing in hard mode right now
+      runeHp: 0,            // max HP that comes from runes (the trader's FACILITY reward)
       sandbox: false,       // sandbox runs are never saved
     };
   },
@@ -47,7 +50,19 @@ const GameState = {
     b.haste += up.haste * 0.1;
     b.haste = Math.min(b.haste, 0.5);
     if (hasReward('damage')) b.power += 10;
+    if (!state.sandbox) b.power += LevelUp.power();
     return b;
+  },
+
+  // The trader's FACILITY reward: 2 max HP for every rune. Keeps maxHp right
+  // when runes are found and when the reward is switched on or off.
+  syncRuneHp(state) {
+    const want = hasReward('facility') ? state.runes.length * 2 : 0;
+    const diff = want - (state.runeHp || 0);
+    if (!diff) return;
+    state.maxHp = Math.max(1, state.maxHp + diff);
+    state.hp = Phaser.Math.Clamp(state.hp + Math.max(0, diff), 1, state.maxHp);
+    state.runeHp = want;
   },
 
   // Level (0-5) of one FORGE upgrade track of a weapon.
@@ -85,6 +100,7 @@ const GameState = {
     s.bonusDone = true;
     s.seenStory = LEVELS.map((l, i) => i);
     s.sbPets = PET_ORDER.slice(0, 4);
+    s.sbRide = 'dragon';
     s.god = true;
     return s;
   },
@@ -128,6 +144,8 @@ const SaveManager = {
       seenStory: state.seenStory.slice(),
       unlocked: state.unlocked,
       completed: state.completed.slice(),
+      hardDone: state.hardDone.slice(),
+      runeHp: state.runeHp,
     };
     if (state.sandbox) return true;
     try {
@@ -176,6 +194,10 @@ const SaveManager = {
       s.unlocked = Phaser.Math.Clamp(typeof d.unlocked === 'number' ? d.unlocked : d.level, 0, LEVELS.length - 1);
       s.completed = Array.isArray(d.completed) ? d.completed.filter(n => typeof n === 'number')
         : Array.from({ length: s.unlocked }, (v, i) => i);
+      // Everything was finished before new stories were added: open the next one.
+      if (s.completed.includes(s.unlocked) && s.unlocked + 1 < LEVELS.length) s.unlocked++;
+      s.hardDone = (Array.isArray(d.hardDone) ? d.hardDone : []).filter(n => typeof n === 'number');
+      s.runeHp = Math.max(0, d.runeHp | 0);
       return s;
     } catch (e) {
       return null;
@@ -234,6 +256,19 @@ const Profile = {
       musicVol: typeof d.musicVol === 'number' ? Phaser.Math.Clamp(d.musicVol, 0, 10) : 7,
       sfxVol: typeof d.sfxVol === 'number' ? Phaser.Math.Clamp(d.sfxVol, 0, 10) : 7,
       pegasus: !!d.pegasus,
+      rides: (Array.isArray(d.rides) ? d.rides : []).filter(r => RIDES[r] && r !== 'pegasus'),
+      ride: RIDES[d.ride] ? d.ride : 'pegasus',
+      weekly: d.weekly && typeof d.weekly === 'object' ? d.weekly : null,
+      heroLevel: Phaser.Math.Clamp(d.heroLevel | 0, 1, 99),
+      heroXp: Math.max(0, d.heroXp | 0),
+      bag: (Array.isArray(d.bag) ? d.bag : []).filter(n => Number.isInteger(n) && n >= 0 && n < LOOT_COUNT),
+      lootSlots: Array.from({ length: LOOT_SLOTS }, (v, i) => {
+        const n = Array.isArray(d.lootSlots) ? d.lootSlots[i] : null;
+        return Number.isInteger(n) && n >= 0 && n < LOOT_COUNT ? n : null;
+      }),
+      runeLinks: RUNE_LINK_MOVES.reduce((o, m) => { o[m] = d.runeLinks && RUNES[d.runeLinks[m]] ? d.runeLinks[m] : null; return o; }, {}),
+      myLevels: Array.isArray(d.myLevels) ? d.myLevels : [],
+      chatName: typeof d.chatName === 'string' ? d.chatName : '',
       shaders: d.shaders !== false,
       controls: d.controls === 'ipad' ? 'ipad' : 'computer',
       daily: d.daily && typeof d.daily === 'object' ? d.daily : null,
@@ -263,7 +298,13 @@ const Pets = {
     if (this.sandbox(state)) state.sbPets = list;
     else Profile.get().activePets = list;
   },
-  hasPegasus(state) { return this.sandbox(state) || Profile.get().pegasus; },
+  ownsRide(state, r) { return this.sandbox(state) || (r === 'pegasus' ? Profile.get().pegasus : Profile.get().rides.includes(r)); },
+  // The ride that comes along (null: you don't have any).
+  ride(state) {
+    const want = this.sandbox(state) ? state.sbRide : Profile.get().ride;
+    return this.ownsRide(state, want) ? want : RIDE_ORDER.find(r => this.ownsRide(state, r)) || null;
+  },
+  setRide(state, r) { if (this.sandbox(state)) state.sbRide = r; else Profile.get().ride = r; },
 };
 
 // Best runs on this computer. Entries: { name, score, level, time, result, date }.

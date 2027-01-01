@@ -188,9 +188,14 @@ class ShopScene extends Phaser.Scene {
       }
       return Object.assign(base, priced(def.price), { buy: () => { p.pets.push(k); take(); } });
     });
-    const peg = { icon: 'icon_pegasus', name: PEGASUS.name, desc: PEGASUS.desc, pet: true };
-    rows.push(Pets.hasPegasus(s) ? Object.assign(peg, { status: 'OWNED', tint: owned })
-      : Object.assign(peg, priced(PEGASUS.price), { buy: () => { p.pegasus = true; } }));
+    // Rides: one of them comes along.
+    RIDE_ORDER.forEach(r => {
+      const def = RIDES[r];
+      const base = { icon: def.icon, name: def.name, desc: def.desc + ' P: GET ON OR OFF.', pet: true };
+      if (Pets.ride(s) === r) rows.push(Object.assign(base, { status: 'YOUR RIDE', tint: equipped }));
+      else if (Pets.ownsRide(s, r)) rows.push(Object.assign(base, { status: 'RIDE IT', tint: owned, equip: () => Pets.setRide(s, r) }));
+      else rows.push(Object.assign(base, priced(def.price), { buy: () => { if (r === 'pegasus') p.pegasus = true; else p.rides.push(r); Pets.setRide(s, r); } }));
+    });
     return rows;
   }
 
