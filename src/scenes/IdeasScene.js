@@ -42,7 +42,7 @@ class IdeasScene extends Phaser.Scene {
     this.labels();
     this.draw();
     this.reload();
-    this.time.addEvent({ delay: 6000, loop: true, callback: () => this.reload() });
+    this.time.addEvent({ delay: 15000, loop: true, callback: () => this.reload() });
     Shaders.apply(this);
     this.cameras.main.fadeIn(250);
   }

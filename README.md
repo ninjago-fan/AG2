@@ -131,14 +131,11 @@ two bosses, pick one of the looks, save and play. Levels are kept on this device
 **IDEA CHAT** on the main menu: send ideas for the next update, with a link or a `.mcsong` song from
 Music Creator. Cussing is refused, and phone numbers and email addresses are hidden.
 
-The chat needs the small server in `serve.js`. Without it, ideas wait on the device. GitHub Pages
-can't run it, so for one chat shared by the whole world:
+Everyone shares one chat, on a small free server on Cloudflare; its address is `ONLINE_SERVER` in
+`src/systems/Ideas.js`, and [server/README.md](server/README.md) tells how it was set up. Without internet,
+ideas wait on the device. Empty the address to use the server in `node serve.js` instead.
 
-1. Run `node serve.js` on a web host that can keep files (settings are at the top of `serve.js`).
-2. Put its address in `IDEAS_SERVER` in `src/systems/Ideas.js`.
-
-Nobody checks messages before they show up. Set `ADMIN_KEY` on the server so a grown-up can delete
-bad ones.
+Nobody checks messages before they show up. A grown-up can delete bad ones on the server's `/admin` page.
 
 ## Levels and bosses
 
@@ -345,7 +342,9 @@ settings are kept separately and survive new games.
 A **timer** runs while you play a level (shown under the score). The **leaderboard** lists runs
 by score, by level reached, or by time (furthest level first, then fastest); switch with the tabs
 or Left/Right. You enter three letters (type them or tap the arrows) after beating the game, or
-when you quit a run from the pause menu with a high enough score. Leave with BACK TO MENU,
+when you quit a run from the pause menu with a high enough score. The same run also goes on the **WORLD** board,
+and on the **FRIENDS** board of everyone who typed the same friend code. Both use the online server
+([server/README.md](server/README.md)); without internet, runs wait on the device. Leave with BACK TO MENU,
 Enter or Esc.
 
 ## Shaders
@@ -377,7 +376,7 @@ src/entities/         Player, Enemy, NewEnemies and SpiritEnemies, Boss, NewBoss
                       SpiritBosses (+ every boss's special), MoreEnemies, Projectile (+ Bomb, Boomerang,
                       Tornado), Pickup, Companions (pets, pegasus)
 src/systems/          SaveManager (state, save, profile, pets, leaderboard), Controls (keyboard
-                      and touch), Daily, LevelUp, Ideas and Clean (chat and its word filter), Sound and Music (Web Audio synth), Shaders, TextPrompt
+                      and touch), Daily, LevelUp, Ideas and Clean (chat and its word filter), Scores, Sound and Music (Web Audio synth), Shaders, TextPrompt
                       (typing codes and skin names)
 ```
 

@@ -33,6 +33,7 @@ class NameEntryScene extends Phaser.Scene {
     });
     this.underline = this.add.rectangle(0, 160, 26, 3, 0xffcd3a);
     makeButton(this, W / 2, 206, 100, 20, 'SAVE', () => this.submit(), { tint: 0xffcd3a });
+    pixelText(this, W / 2, 222, 'IT GOES ON THE WORLD LEADERBOARD TOO', { origin: 0.5, tint: 0x80e0ff });
     pixelText(this, W / 2, 236, 'TYPE A LETTER, OR UP/DOWN TO CHANGE IT', { origin: 0.5, tint: 0xaaaaaa });
     pixelText(this, W / 2, 250, 'LEFT/RIGHT TO MOVE   ENTER TO SAVE', { origin: 0.5, tint: 0xaaaaaa });
 
@@ -67,13 +68,16 @@ class NameEntryScene extends Phaser.Scene {
     Sfx.play('confirm');
     const d = this.data_;
     const entry = Leaderboard.add(this.letters.join(''), d.score, d.level, d.time, d.result);
-    this.scene.start('LeaderboardScene', { highlight: entry.date, sort: d.result === 'VICTORY' ? 'time' : 'score' });
+    const online = Scores.add(entry);
+    this.scene.start('LeaderboardScene', { highlight: entry.date, online, sort: d.result === 'VICTORY' ? 'time' : 'score' });
   }
 }
 
-// Best runs on this computer, sorted by score, level reached, or time.
-// data: { highlight (entry date), sort }
+// Best runs on this device, in the whole world, or among friends with the same
+// friend code, sorted by score, level reached, or time.
+// data: { highlight (entry date), online (its id online), sort }
 const BOARD_SORTS = [['score', 'SCORE'], ['level', 'LEVEL'], ['time', 'TIME']];
+const BOARDS = ['THIS DEVICE', 'WORLD', 'FRIENDS'];
 
 class LeaderboardScene extends Phaser.Scene {
   constructor() { super('LeaderboardScene'); }
@@ -98,13 +102,30 @@ class LeaderboardScene extends Phaser.Scene {
 
     this.cols = [40, 80, 150, 250, 320];
     ['RANK', 'NAME', 'SCORE', 'LEVEL', 'TIME'].forEach((h, i) => pixelText(this, this.cols[i], 56, h, { tint: 0x9a9a9a }));
-    makeButton(this, W / 2, 254, 120, 18, 'BACK TO MENU', () => this.leave());
-    pixelText(this, W / 2, 236, InputMode.ipad ? '' : 'LEFT/RIGHT TO SORT   ENTER OR ESC TO GO BACK', { origin: 0.5, tint: 0x7a7a8a });
+    this.board = data.online ? 1 : 0;
+    this.online = {};        // lists already loaded, by board and sort
+    this.gone = false;
+    this.events.once('shutdown', () => { this.gone = true; TextPrompt.close(); });
+    this.boardTabs = BOARDS.map((label, i) => makeButton(this, W / 2 - 120 + i * 120, 241, 110, 15, label, () => this.pickBoard(i)));
+    this.codeButton = makeButton(this, 120, 260, 200, 15, '', () => this.askCode());
+    makeButton(this, 360, 260, 120, 15, 'BACK TO MENU', () => this.leave());
+    pixelText(this, W / 2, 227, InputMode.ipad ? '' : 'LEFT/RIGHT SORT   UP/DOWN BOARD   ESC BACK', { origin: 0.5, tint: 0x7a7a8a });
     this.refresh();
+    // Keep sending runs that are still waiting, then look again.
+    const flush = async () => {
+      const n = Scores.waiting().length;
+      if (!n) return;
+      await Scores.flush();
+      if (!this.gone && Scores.waiting().length < n) { this.online = {}; this.refresh(); }
+    };
+    flush();
+    this.time.addEvent({ delay: 5000, loop: true, callback: flush });
 
     Shaders.apply(this);
     this.cameras.main.fadeIn(300);
     const kb = this.input.keyboard;
+    kb.on('keydown-UP', () => this.pickBoard((this.board + 2) % 3));
+    kb.on('keydown-DOWN', () => this.pickBoard((this.board + 1) % 3));
     kb.on('keydown-LEFT', () => { this.sort = (this.sort + 2) % 3; Sfx.play('select'); this.refresh(); });
     kb.on('keydown-RIGHT', () => { this.sort = (this.sort + 1) % 3; Sfx.play('select'); this.refresh(); });
     this.time.delayedCall(300, () => {
@@ -112,16 +133,60 @@ class LeaderboardScene extends Phaser.Scene {
     });
   }
 
+  pickBoard(i) {
+    this.board = i;
+    this.online = {};      // look again every time
+    Sfx.play('select');
+    this.refresh();
+    if (i === 2 && !Profile.get().friendCode) this.askCode();
+  }
+
+  askCode() {
+    if (TextPrompt.el || this.leaving) return;
+    TextPrompt.open({
+      title: 'FRIEND CODE (THE SAME FOR ALL YOUR FRIENDS)', placeholder: 'BANANA42', maxLength: 12,
+      onDone: text => {
+        const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (code && code.length < 4) { Sfx.play('error'); this.note = 'USE 4 LETTERS OR MORE'; this.refresh(); return; }
+        Profile.get().friendCode = code;
+        Profile.save();
+        this.note = '';
+        this.online = {};
+        this.board = 2;
+        this.refresh();
+      },
+    });
+  }
+
+  // The rows to show, or a sentence when there are none (yet).
+  rowsNow() {
+    const sort = BOARD_SORTS[this.sort][0], code = this.board === 2 ? Profile.get().friendCode : '';
+    if (!this.board) return Leaderboard.list(sort);
+    if (this.board === 2 && this.note) return this.note;
+    if (this.board === 2 && !code) return 'MAKE UP A FRIEND CODE AND TELL YOUR FRIENDS';
+    const key = this.board + sort;
+    if (this.online[key]) return this.online[key];
+    const cache = this.online;
+    cache[key] = 'LOADING...';
+    Scores.list(sort, code).catch(() => 'NO SERVER RIGHT NOW. YOUR SCORES WAIT HERE').then(r => {
+      cache[key] = r;
+      if (!this.gone && cache === this.online) this.refresh();
+    });
+    return cache[key];
+  }
+
   refresh() {
     const W = this.scale.width;
     this.rows.forEach(o => o.destroy());
     this.rows = [];
     this.tabs.forEach((t, i) => t.text.setTint(i === this.sort ? 0xffcd3a : 0x9a9a9a));
-    const list = Leaderboard.list(BOARD_SORTS[this.sort][0]);
-    if (!list.length) this.rows.push(pixelText(this, W / 2, 130, 'NO SCORES YET. BE THE FIRST!', { origin: 0.5 }));
+    this.boardTabs.forEach((t, i) => t.text.setTint(i === this.board ? 0xffcd3a : 0x9a9a9a));
+    this.codeButton.setLabel('FRIEND CODE: ' + (Profile.get().friendCode || 'NONE'));
+    const now = this.rowsNow(), list = Array.isArray(now) ? now : [];
+    if (!list.length) this.rows.push(pixelText(this, W / 2, 130, Array.isArray(now) ? 'NO SCORES YET. BE THE FIRST!' : now, { origin: 0.5 }));
     list.forEach((e, i) => {
       const y = 70 + i * 16;
-      const mine = e.date === this.data_.highlight;
+      const mine = this.board ? !!e.id && e.id === this.data_.online : !!e.date && e.date === this.data_.highlight;
       const tint = mine ? 0xffcd3a : (i < 3 ? 0xffffff : 0xcccccc);
       const row = [
         pixelText(this, this.cols[0], y, String(i + 1), { tint }),
