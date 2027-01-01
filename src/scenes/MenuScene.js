@@ -40,14 +40,17 @@ class MenuScene extends Phaser.Scene {
     this.options.push({ label: 'NEW GAME', sub: this.save ? 'STARTS OVER FROM THE FIRST STORY' : '', action: () => this.startGame(GameState.fresh()) });
     this.options.push({ label: 'SANDBOX', sub: 'EVERYTHING UNLOCKED - PLAY ANY LEVEL', action: () => { this.registry.set('state', null); this.scene.start('SandboxScene'); } });
     this.options.push({ label: 'WARDROBE', sub: 'MAKE, SAVE AND NAME YOUR OWN SKINS', action: () => this.scene.start('WardrobeScene') });
-    this.options.push({ label: 'DAILY TASKS', sub: `JUST FOR FUN - STARS: ${p.stars}`, action: () => this.scene.start('DailyScene') });
+    this.options.push({ label: 'BACKPACK', sub: `YOU ARE LEVEL ${p.heroLevel} - ${p.bag.length} OF ${LOOT_COUNT} BATTLE ITEMS`, action: () => this.scene.start('BackpackScene', { back: 'MenuScene' }) });
+    this.options.push({ label: 'LEVEL CREATOR', sub: 'BUILD YOUR OWN LEVELS AND PLAY THEM', action: () => this.scene.start('CreatorScene') });
+    this.options.push({ label: 'IDEA CHAT', sub: 'GIVE IDEAS FOR THE NEXT UPDATE. MUSIC AND LINKS TOO', action: () => this.scene.start('IdeasScene') });
+    this.options.push({ label: 'TASKS', sub: `DAILY AND WEEKLY - STARS: ${p.stars}`, action: () => this.scene.start('DailyScene') });
     this.options.push({ label: 'LEADERBOARD', action: () => this.scene.start('LeaderboardScene') });
-    this.options.push({ label: 'SETTINGS', sub: 'VOLUME, SHADERS, CONTROLS, TRADER REWARDS', action: () => this.scene.start('SettingsScene') });
+    this.options.push({ label: 'SETTINGS', sub: 'VOLUME, CONTROLS, RUNE LINKS, TRADER REWARDS', action: () => this.scene.start('SettingsScene') });
 
-    this.optionTexts = this.options.map((o, i) => pixelText(this, W / 2, 84 + i * 15, o.label, { scale: 1, origin: 0.5 }));
+    this.optionTexts = this.options.map((o, i) => pixelText(this, W / 2, 83 + i * 14, o.label, { scale: 1, origin: 0.5 }));
     // Each option can be clicked or tapped.
     this.options.forEach((o, i) => {
-      this.add.zone(W / 2, 84 + i * 15, 220, 15).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+      this.add.zone(W / 2, 83 + i * 14, 220, 14).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         Sfx.unlock();
         if (this.index !== i) {
           this.index = i;
@@ -56,7 +59,7 @@ class MenuScene extends Phaser.Scene {
         this.choose();
       });
     });
-    this.subText = pixelText(this, W / 2, 84 + this.options.length * 15 + 2, '', { origin: 0.5, tint: 0xaaaaaa });
+    this.subText = pixelText(this, W / 2, 232, '', { origin: 0.5, tint: 0xffe080 });
     this.cursor = pixelText(this, 0, 0, '>', { origin: 0.5, tint: 0xffcd3a });
     this.index = 0;
     this.refresh();
@@ -81,7 +84,7 @@ class MenuScene extends Phaser.Scene {
 
   helpText() {
     return InputMode.ipad ? 'TOUCH BUTTONS: ARROWS, JUMP, HIT, DASH. TAP ICONS FOR WEAPONS AND RUNES'
-      : 'ARROWS MOVE  SPACE ATTACK  SHIFT DASH  P PEGASUS  ESC PAUSE';
+      : 'ARROWS MOVE  SPACE ATTACK  SHIFT DASH  P RIDE  ESC PAUSE';
   }
 
   move(d) {

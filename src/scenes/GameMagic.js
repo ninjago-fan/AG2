@@ -213,7 +213,7 @@ Object.assign(GameScene.prototype, {
       Sfx.play('heal');
       s.hp = Math.min(s.maxHp, s.hp + def.heal);
       s.armorHp = GameState.armorPoints(s);
-      if (this.pegasus) this.pegasus.hearts = PEGASUS.hearts;
+      if (this.pegasus) this.pegasus.hearts = this.pegasus.def.hearts;
       this.cameras.main.flash(300, 255, 250, 200);
       this.fx('gold', pl.x, pl.y, 24);
       this.floatText(pl.x, pl.y - 8, '+' + def.heal + ' HP', 0x80ff80);
@@ -242,6 +242,8 @@ Object.assign(GameScene.prototype, {
       this.enemyProjectiles.getChildren().slice().forEach(p => {
         if (Phaser.Math.Distance.Between(pl.x, pl.y, p.x, p.y) < 80) p.impact();
       });
+    } else {
+      this.castNewRune(rune, def, time);    // GameMega.js
     }
   },
 
@@ -264,6 +266,11 @@ Object.assign(GameScene.prototype, {
       this.explode(pl.x, pl.body.center.y, def.radius, def.damage + GameState.bonuses(this.state).power, 300);
     } else if (key === 'timeApple') {
       this.stopTime(def.duration);
+    } else if (key === 'lavaChicken') {
+      // Hot, hot, hot: a few hearts and a fire ring around you.
+      this.healPlayer(def.heal);
+      pl.frenzyUntil = Math.max(pl.frenzyUntil, time + def.duration);
+      this.castNewRune('fire', RUNES.fire, time);
     }
   },
 
@@ -274,25 +281,25 @@ Object.assign(GameScene.prototype, {
     const pl = this.player;
     if (!peg) {
       Sfx.play('error');
-      this.message(pl.x, pl.y - 14, 'BUY THE PEGASUS IN THE SHOP', 0xff8080);
+      this.message(pl.x, pl.y - 14, 'BUY A RIDE IN THE SHOP', 0xff8080);
       return;
     }
     if (peg.mode === 'ridden') {
       pl.setRiding(false);
       peg.mode = 'follow';
       peg.setPosition(pl.x - pl.facing * 10, pl.y - 6);
-      Sfx.play('neigh');
+      Sfx.play(peg.def.sfx);
       return;
     }
     if (peg.mode === 'resting') {
       Sfx.play('error');
-      this.message(pl.x, pl.y - 14, 'THE PEGASUS IS RESTING', 0xff8080);
+      this.message(pl.x, pl.y - 14, 'YOUR RIDE IS RESTING', 0xff8080);
       return;
     }
     if (pl.crouching || pl.dashing) return;
     pl.setRiding(true);
     peg.mode = 'ridden';
-    Sfx.play('neigh');
+    Sfx.play(peg.def.sfx);
     this.fx('spark', pl.x, pl.y, 12);
     this.trackDaily('ride');
   },
@@ -303,13 +310,13 @@ Object.assign(GameScene.prototype, {
     const peg = this.pegasus;
     const pl = this.player;
     peg.hearts--;
-    Sfx.play('neigh');
+    Sfx.play(peg.def.sfx);
     this.fx('spark', pl.x, pl.body.bottom - 6, 8);
     this.cameras.main.shake(120, 0.008);
     if (peg.hearts <= 0) {
       pl.setRiding(false);
       peg.rest(time);
-      this.banner('THE PEGASUS FLEW AWAY', 'IT WILL BE BACK AFTER A REST', 1400);
+      this.banner('YOUR RIDE FLEW AWAY', 'IT WILL BE BACK AFTER A REST', 1400);
     }
     pl.onHurt(time, fromX);
   },

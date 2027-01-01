@@ -255,6 +255,23 @@ const WEAPONS = {
     upgrade: { speed: 10 },
     upgradeText: '+SPEED',
   },
+  bananaGun: {
+    name: 'Banana Gun',
+    desc: 'Shoots bananas that burst into slippery peels. Mobs that step on one fall over.',
+    style: 'ranged',
+    damage: 4,
+    cooldown: 330,
+    projectile: 'p_banana',
+    speed: 290,
+    lifetime: 900,
+    knockback: 130,
+    peelTime: 5000,     // ms a peel stays on the ground
+    slipTime: 1500,     // ms a mob lies on its back
+    sfx: 'pop',
+    price: 130,
+    upgrade: { power: 1 },
+    upgradeText: '+1 POWER',
+  },
 };
 
 // Each weapon's SPECIAL upgrade (the fourth upgrade track in the FORGE).
@@ -275,6 +292,7 @@ const WEAPON_SPECIALS = {
   voidWand: { name: 'DARKNESS', desc: 'A BIGGER VOID THAT PULLS MOBS IN.' },
   whip: { name: 'FLASH', desc: 'A BLINDING FLASH STUNS THE MOBS YOU HIT. LONGER EACH LEVEL.' },
   claws: { name: 'FRENZY', desc: 'EVERY HIT SENDS YOU INTO A FRENZY: EVEN FASTER SLASHES.' },
+  bananaGun: { name: 'THE WHOLE BUNCH', desc: 'SHOOTS 1 MORE BANANA PER LEVEL.' },
 };
 Object.entries(WEAPON_SPECIALS).forEach(([k, sp]) => { WEAPONS[k].special = sp; });
 Object.keys(WEAPONS).forEach(k => { WEAPONS[k].key = k; });
@@ -282,14 +300,15 @@ Object.keys(WEAPONS).forEach(k => { WEAPONS[k].key = k; });
 // Order of the weapon bar. TAB cycles through every weapon you own.
 const WEAPON_ORDER = [
   'dagger', 'sword', 'hammer', 'axe', 'claws', 'whip', 'bow', 'fireWand', 'throwingAxe', 'bombs',
-  'boomerang', 'iceWand', 'earthWand', 'airWand', 'lightningWand', 'voidWand',
+  'boomerang', 'iceWand', 'earthWand', 'airWand', 'lightningWand', 'voidWand', 'bananaGun',
 ];
 
-// Letter hotkeys (you have to own the weapon to switch to it).
+// Hotkeys (you have to own the weapon to switch to it). The banana gun is 0,
+// because every letter is taken.
 const WEAPON_HOTKEYS = {
   D: 'dagger', S: 'sword', H: 'hammer', A: 'axe', C: 'claws', W: 'whip', B: 'bow', F: 'fireWand',
   T: 'throwingAxe', M: 'bombs', R: 'boomerang', I: 'iceWand', N: 'earthWand', U: 'airWand',
-  L: 'lightningWand', O: 'voidWand',
+  L: 'lightningWand', O: 'voidWand', 0: 'bananaGun',
 };
 
 // The FORGE in the shop: every weapon has four upgrade tracks, each up to

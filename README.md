@@ -1,9 +1,8 @@
 # AG1
 
 A side-scrolling pixel-art platformer that runs in a web browser with no internet connection.
-Run right, collect gold and runes, buy and upgrade weapons, fight your way through three stories
-(31 levels) and beat the boss guarding each treasure chest: The Master of Time, The Master of
-Spirits and finally The Underlord.
+Run right, collect gold and runes, buy and upgrade weapons, fight your way through 13 stories
+(142 levels) and beat the boss, or two bosses, guarding each treasure chest.
 Play with a keyboard or with touch buttons on an iPad.
 
 ## How to run
@@ -24,7 +23,7 @@ python -m http.server 8000
 Then open <http://localhost:8000> in your browser. Stop the server with `Ctrl+C`.
 
 Everything the game needs is in this folder. Phaser 3 is included as `lib/phaser.min.js`, and
-all graphics and sounds are generated in code, so no network connection is ever needed.
+all graphics and sounds are generated in code. Only the idea chat needs a connection.
 
 ## iPad or computer
 
@@ -34,7 +33,8 @@ The first screen asks what you're playing on. Click or tap to choose (you can sw
 - **iPad:** on-screen buttons. Left/right arrows (slide your finger between them), V to crouch,
   JUMP, HIT, DASH, WPN (next weapon), RIDE (pegasus, once you own it) and the round **pause
   button** at the bottom middle of the screen. Tap a weapon icon to switch to it and a rune icon
-  to use its power; they sit under the hearts and the score. Every menu can be tapped.
+  to use its power; they sit under the hearts and the score. Drag either row, or the yellow scroll bar under it, to
+  see the rest. Your battle items are on the right edge. Every menu can be tapped.
 - **Computer:** the keyboard controls below. Menus can also be clicked.
 
 ## Controls (keyboard)
@@ -49,10 +49,13 @@ The first screen asks what you're playing on. Click or tap to choose (you can sw
 | D / S / H / A / C / W | Dagger / Sword / Hammer / Battle Axe / Claws / Shock Whip |
 | B / F / T / M / R | Bow / Fire Wand / Throwing Axe / Bombs / Boom-arang |
 | I / N / U / L / O | Ice / Earth / Air / Lightning / Void Wand |
+| 0 | Banana Gun |
 | Tab | Next weapon |
 | 1 - 9 | Rune powers, in order: Earth, Crystal, Shadow, Water, Ice, Light, Undead, Time, Air |
+| - = [ ] \\ ; ' \` | Life, Death, Nature, Fire, Mind, Metal, Energy, Form |
+| , . / | Your three battle items |
 | Q E Z X G K | Rune powers too: Earth, Shadow, Water, Ice, Undead, Air |
-| P | Ride the pegasus / hop off |
+| P | Get on or off your ride |
 | Y | Spawn a random mob (sandbox mode only) |
 | V | Shaders on/off |
 | Esc | Pause (in the pause menu: Q quits to the main menu, or click BACK TO MAP) |
@@ -72,8 +75,10 @@ The first screen asks what you're playing on. Click or tap to choose (you can sw
 
 ## Stories and the map
 
-There are three stories, each with its own map: **The Master of Time** (10 levels), **The Master
-of Spirits** (10 levels) and **The Underlord** (11 levels). Beating a story's final boss opens the
+There are 13 stories, each with its own map: **The Master of Time** (10 levels), **The Master
+of Spirits** (10 levels), **The Underlord** (11 levels), and ten newer ones about food, frost,
+pirates, the jungle, toys, the facility, the desert, the clouds, dreams and the cosmos (10 to 12
+levels each). In the newer stories a middle level and the last level have two bosses at once. Beating a story's final boss opens the
 next story. Switch maps with the < > arrows (or Up/Down).
 
 - Pick a level on the map to play it. Levels you've finished (gold dots) can be played again as
@@ -84,8 +89,11 @@ next story. Switch maps with the < > arrows (or Up/Down).
 - **Double-click (or double-tap) the shop** to visit **the trader**, a dark wizard. He shows a clue
   for each of his secret codes. Tell him a code (TELL HIM A CODE) and he gives you a reward that
   lasts forever. The rewards can be switched off and on again in SETTINGS.
-- In every level the story's final boss peeks out at you once or twice (in The Master of Time's
-  levels, The Master of Spirits peeks too; in The Master of Spirits' levels, The Underlord does).
+- **Hard mode:** every level you finish unlocks it (H, or the HARD MODE button on the map). Mobs have
+  twice the health again, move and shoot faster and hit harder, for double gold and XP. Levels
+  beaten in hard mode get a red ring.
+- The story's final boss sneaks along with you: now and then the top of a shadowy head comes up
+  behind a bush. It never says anything.
 
 ## Sandbox mode
 
@@ -97,7 +105,40 @@ is free to use. Nothing in the sandbox is saved.
 ## Settings
 
 **SETTINGS** on the main menu: music volume, sound volume, shaders, iPad or computer controls,
-and an on/off switch for each trader reward you've earned.
+**rune links** (pick a rune for jump, attack and crouch: doing the movement casts the rune whenever
+it's charged), and an on/off switch for each trader reward you've earned.
+
+## Strength
+
+Mobs and bosses have 10 times as much health everywhere except the first level, and every hit costs
+one more heart. Change `ENEMY_POWER` and `HARD_MODE` in `src/data/enemies2.js` to tune this.
+
+## Player level and battle items
+
+Beating mobs gives XP. Every level up gives +1 power per two levels (25 at most) and one of 800
+battle items: 100 in each of 8 rarities (common, uncommon, rare, epic, legendary, mythic,
+galactical, divine). The higher your level, the better the chances of the rare ones; the
+**BACKPACK** (main menu or map) shows the exact chances for your next level up. Carry three of them
+into battle. They recharge after use and are yours for every future run.
+
+## Level creator
+
+**LEVEL CREATOR** on the main menu: draw ground and platforms, place coins, gems, any mob and up to
+two bosses, pick one of the looks, save and play. Levels are kept on this device (30 at most).
+
+## Idea chat
+
+**IDEA CHAT** on the main menu: send ideas for the next update, with a link or a `.mcsong` song from
+Music Creator. Cussing is refused, and phone numbers and email addresses are hidden.
+
+The chat needs the small server in `serve.js`. Without it, ideas wait on the device. GitHub Pages
+can't run it, so for one chat shared by the whole world:
+
+1. Run `node serve.js` on a web host that can keep files (settings are at the top of `serve.js`).
+2. Put its address in `IDEAS_SERVER` in `src/systems/Ideas.js`.
+
+Nobody checks messages before they show up. Set `ADMIN_KEY` on the server so a grown-up can delete
+bad ones.
 
 ## Levels and bosses
 
@@ -160,6 +201,9 @@ New mobs: **Ogres** (big, slow, smash shockwaves when you're close), **Governmen
 half of every hit from the front; they charge with spears), **Robots** (charge up a fast laser
 beam), **Glitch Mobs** (blink right next to you).
 
+**99 newer mobs** live in the ten newer stories, and **chickens**, **lava chickens** and eight
+**elemental bats** turn up everywhere.
+
 **Bonus level (Sky Vault):** a portal floats near the start of Crystal Cave. With the Earth Rune
 you can jump into it for 45 seconds of coin and gem grabbing. It can be played once per run.
 
@@ -182,6 +226,14 @@ you can jump into it for 45 seconds of coin and gem grabbing. It can be played o
 | Undead (8) | 7 or G | Ghost Army: friendly ghosts hunt down mobs | 15 s |
 | Time (10) | 8 | Time Stop: every mob, boss and shot freezes for 5 seconds | 30 s |
 | Air (7) | 9 or K | Sky Leap: launches you high and gives back all your jumps | 8 s |
+| Life | - | Second Wind: heals 2 hearts, then 1 more every second for 8 seconds | 35 s |
+| Death | = | Reaper: the 3 closest mobs lose half their health; bosses lose a slice | 28 s |
+| Nature | [ | Wild Vines: vines hurt mobs and hold them still | 15 s |
+| Fire | ] | Inferno: fireballs fly out in every direction | 12 s |
+| Mind | \ | Mind Trick: mobs on screen attack each other for 5 seconds | 22 s |
+| Metal | ; | Iron Body: 4 armor hearts and flying saw blades | 22 s |
+| Energy | ' | Overcharge: attack twice as fast; the other runes recharge 8 seconds | 25 s |
+| Form | ` | Giant Form: 6 seconds of being huge, unhurtable and squashing mobs | 30 s |
 
 - **Rune vaults** are glowing walls in the rune's colour. They bounce you back (harmlessly) until
   you own the rune they need; after that they open like a secret passage.
@@ -209,6 +261,7 @@ you buy a weapon you also get a permanent bonus. Shots from ranged weapons aim a
 | Air Wand | U | Tornado that sucks up mobs and shots | Hurricane: bigger tornadoes, and more of them |
 | Lightning Wand | L | A bolt that bounces to every mob on screen, grabbing money | Gold Rush: each level multiplies the coins you get with it |
 | Void Wand | O | A void circle around you takes 3/4 of mobs' health | Darkness: a bigger void that pulls mobs in |
+| Banana Gun | 0 | Shoots bananas; mobs slip on the peels | The Whole Bunch: one more banana per level |
 
 Bosses shrug off the strongest effects: the earth, void and air wands only take a slice of a
 boss's health, and freezes and stuns wear off faster.
@@ -221,6 +274,7 @@ Mobs sometimes drop magic items. They work as soon as you pick them up:
 - **Frenzy Potion:** attack twice as fast for 8 seconds.
 - **Explode Potion:** a big blast that hits every mob near you.
 - **Time Freeze Apple:** stops every mob and shot for 5 seconds.
+- **Lava Chicken** (from lava chickens): heals you, sets off a ring of fire and doubles your attack speed.
 
 Also: gold coin (+1 gold), gem (+5 gold), health potion (+3 HP), heart container (+5 max HP).
 
@@ -239,12 +293,12 @@ Open the shop from the map (top right corner). The shopkeeper has opinions, and 
   - **Special:** the weapon's own trick (see the weapons table).
 - **Armor:** blue shield hearts that take hits first and refill every level.
 - **Upgrades:** +1 max HP, +1 power, Swift Boots, Quick Hands, Dash Recharge, Triple Jump.
-- **Pets** and the **Pegasus**. These stay yours for every future run.
+- **Pets** and **rides**. These stay yours for every future run.
 
-Loot that mobs drop hops out and lands in a neat line, floating above the ground just like the
-coins that were already in the level, and it stays there until you pick it up.
+Loot that mobs drop hops out into a little heap (things may lie on top of each other) and stays
+there until you pick it up.
 
-## Pets and the pegasus
+## Pets and rides
 
 Up to **four pets** come along at once (pick them in the shop's PETS tab). Pets can't be hurt.
 
@@ -264,6 +318,9 @@ mid-air jumps, and can still attack. Hits take the pegasus' 3 white hearts first
 out it throws you off and rests for 20 seconds. When nobody rides it, it flies along beside you
 and can't be hurt, and mobs never aim at it. It doesn't count as one of your pets.
 
+Other rides, in the same shop tab (one comes along at a time): the **Giant Nut** rolls over mobs,
+the **Magic Banana** shoots bananas, the **Lightning Bolt** zaps, and the **Dragon** breathes fire.
+
 ## Wardrobe
 
 Skins are free: pick one in **WARDROBE** on the main menu, along with optional accessories:
@@ -271,11 +328,11 @@ a hat, a necklace, a face item and a belt. You can also **make your own skin**: 
 the hair, skin, shirt and pants, then press **SAVE SKIN** and give it a name. Saved skins show up
 in the SKIN list (DELETE removes the one you're wearing). Your choice is used in every run.
 
-## Daily tasks
+## Daily and weekly tasks
 
-**DAILY TASKS** on the main menu shows three fun tasks that change every day (defeat mobs,
-collect coins, freeze mobs, catch your boom-arang...). Finishing one earns a star. They're just
-for fun.
+**TASKS** on the main menu shows three fun tasks that change every day (defeat mobs,
+collect coins, freeze mobs, catch your boom-arang...). Finishing one earns a star. Three bigger
+tasks change every Monday and earn three stars each. They're just for fun.
 
 ## Saving and leaderboard
 
@@ -308,16 +365,19 @@ src/data/             weapons (+ forge tracks and specials), enemies and enemies
                       boss specials), levels (story 1), stories (the three stories, the level
                       generator for stories 2 and 3, their themes and cutscenes), gear (armor,
                       skins, accessories, upgrades, runes, items, pets, pegasus, trader codes),
+                      mobs99 (the 99 mobs, rides and shots),
+                      newstories (stories 4 to 13), loot (battle items), music2,
                       story (cutscenes), sprites, sprites2 and sprites3 (pixel art), music
 src/scenes/           Boot (+ BootExtra: new art and themes), Device, Menu, Map, Trader, Settings,
                       Sandbox, Wardrobe, Daily, Cutscene, Game (+ GameMagic: wands, runes, items,
-                      pegasus; + GameUpgrades: forge effects, level end, peeks, sandbox), UI
+                      pegasus; + GameUpgrades: forge effects, level end, sandbox; + GameMega:
+                      two bosses, hard mode, XP, newest runes, peels, rides), Backpack, Creator, Ideas, UI
                       (HUD), Touch (iPad buttons), Pause, Shop, Win, Leaderboard (+ name entry)
 src/entities/         Player, Enemy, NewEnemies and SpiritEnemies, Boss, NewBosses and
-                      SpiritBosses (+ every boss's special), Projectile (+ Bomb, Boomerang,
+                      SpiritBosses (+ every boss's special), MoreEnemies, Projectile (+ Bomb, Boomerang,
                       Tornado), Pickup, Companions (pets, pegasus)
 src/systems/          SaveManager (state, save, profile, pets, leaderboard), Controls (keyboard
-                      and touch), Daily, Sound and Music (Web Audio synth), Shaders, TextPrompt
+                      and touch), Daily, LevelUp, Ideas and Clean (chat and its word filter), Sound and Music (Web Audio synth), Shaders, TextPrompt
                       (typing codes and skin names)
 ```
 

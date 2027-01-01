@@ -1,5 +1,5 @@
-// The three stories, the levels of the two new ones, their cutscenes and the
-// final bosses that peek out at you along the way.
+// The first three stories, the levels of the second and third, and their
+// cutscenes. Ten more stories are added in newstories.js.
 //
 // LEVELS (levels.js) holds every level of every story, one after another:
 //   0-9    THE MASTER OF TIME
@@ -161,6 +161,7 @@ function genLevel(cfg) {
 
   // Boss arena: boss and chest.
   if (cfg.bossFlies) put('K', width - 10, 7); else put('K', width - 10);
+  if (cfg.boss2) { if (FLYING_ENEMIES.includes(cfg.boss2) || cfg.boss2Flies) put('&', width - 15, 6); else put('&', width - 15); }
   put('C', width - 4);
 
   return {
@@ -170,6 +171,7 @@ function genLevel(cfg) {
     difficulty: cfg.difficulty,
     rune: cfg.rune,
     boss: cfg.boss,
+    boss2: cfg.boss2 || null,
     ground,
     platforms,
     secrets,
@@ -212,7 +214,7 @@ const NEW_LEVEL_DEFS = NEW_LEVEL_LIST.map(([name, boss, mobs, flyers, bossFlies]
     theme: 11 + i,
     seed: 777 + i * 131,
     width: 150 + (k % 4) * 6 + story * 4,
-    rune: RUNE_ORDER[i % RUNE_ORDER.length],
+    rune: RUNE_ORDER[(i + 9) % RUNE_ORDER.length],   // the newest runes first
     runeWall: RUNE_ORDER[(i + 4) % RUNE_ORDER.length],
     difficulty: {
       enemySpeed: 1.5 + story * 0.05 + k * 0.01,
@@ -224,17 +226,11 @@ const NEW_LEVEL_DEFS = NEW_LEVEL_LIST.map(([name, boss, mobs, flyers, bossFlies]
 });
 NEW_LEVEL_DEFS.forEach(def => LEVELS.push(Object.assign({}, def, { map: buildLevelMap(def) })));
 
-// The bosses' looks (first frame), for peeks and cutscenes.
+// The bosses' looks (first frame), for when they peek out from hiding.
 const BOSS_FACES = {
   masterOfTime: 'timemaster1', masterOfSpirits: 'masterOfSpirits1', underlord: 'underlord1',
 };
-
-// Lines the final bosses say when they peek out at you.
-const PEEK_LINES = {
-  masterOfTime: ['TICK TOCK, HERO...', 'I HAVE SEEN YOUR FUTURE.', 'YOU ARE RUNNING OUT OF TIME!', 'HURRY UP. I AM WAITING.'],
-  masterOfSpirits: ['THE SPIRITS WHISPER YOUR NAME...', 'BOO! DID I SCARE YOU?', 'MY GHOSTS ARE WATCHING YOU.', 'WHEN TIME FALLS, SPIRITS RISE.'],
-  underlord: ['DOWN BELOW, I RULE EVERYTHING.', 'YOUR LIGHT WILL GO OUT.', 'HA HA HA... COME CLOSER.', 'EVERY PATH LEADS TO ME.'],
-};
+function bossFace(boss) { return BOSS_FACES[boss] || boss + '1'; }
 
 // Cutscenes for the new levels (same format as story.js).
 const NEW_STORY_LINES = [

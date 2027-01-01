@@ -24,6 +24,10 @@ const SKINS = {
   sunset:  { name: 'Sunset',  colors: { H: '#ff8a3a', B: '#ff5a8a', b: '#c23a6a', L: '#5a2a4a' } },
   alien:   { name: 'Alien',   colors: { H: '#2a1a40', S: '#8ae070', B: '#7b4fb8', b: '#4a2a7a', L: '#2a2a3a' } },
   robot:   { name: 'Robot',   colors: { H: '#707884', S: '#c0c8d0', B: '#4dd2ff', b: '#2a7fb0', L: '#505864' } },
+  // These three have their own picture touches (SKIN_ART in BootExtra.js).
+  ninjaHero: { name: 'Ninja', colors: { H: '#1a1c2c', S: '#f2c08a', B: '#2a2a38', b: '#15151f', L: '#1a1c2c' }, art: 'ninja' },
+  charles: { name: 'Charles', colors: { H: '#7a3b1e', S: '#f2c08a', B: '#e43b44', b: '#9e2835', L: '#3b6fd9' }, art: 'charles' },
+  caleb:   { name: 'Caleb',   colors: { H: '#e8c050', S: '#f2c08a', B: '#3d9a45', b: '#246a2e', L: '#5a4030' }, art: 'caleb' },
   custom:  { name: 'My Design', colors: {} },   // made in the WARDROBE's skin maker
 };
 // Built-in skins (saved skins are added after these, see skinOrder()).
@@ -35,6 +39,9 @@ const SKIN_PALETTE = [
   '#3b6fd9', '#4dd2ff', '#3d9a45', '#8ae070', '#ffcd3a', '#5a4030', '#2a2a38', '#c0c8d0',
   '#f2c08a', '#d8a878', '#8a5a3a', '#5a3a1a',
 ];
+// Colours a part may not be painted with: colour 17 is not for shirts and pants.
+const SKIN_PALETTE_BANNED = { B: ['#f2c08a'], L: ['#f2c08a'] };
+function skinPalette(letter) { return SKIN_PALETTE.filter(c => !(SKIN_PALETTE_BANNED[letter] || []).includes(c)); }
 // Parts of the player the skin maker colours: [palette letter, label].
 const SKIN_PARTS = [['H', 'HAIR'], ['S', 'SKIN'], ['B', 'SHIRT'], ['L', 'PANTS']];
 
@@ -112,10 +119,56 @@ const RUNES = {
     cooldown: 8000, leap: -520,
     desc: 'Launches you high into the sky and gives you all your jumps back.',
   },
+  life: {
+    name: 'LIFE RUNE', power: 'SECOND WIND', key: '-', color: 0xff7aa8, glyph: '#ff7aa8', fx: 'gold',
+    cooldown: 35000, heal: 2, duration: 8000,
+    desc: 'Heals 2 hearts, then 1 more every second for 8 seconds.',
+  },
+  death: {
+    name: 'DEATH RUNE', power: 'REAPER', key: '=', color: 0xc83a5a, glyph: '#c83a5a', fx: 'shadow',
+    cooldown: 28000, part: 0.5, bossPart: 0.06, range: 170,
+    desc: 'The 3 closest mobs lose half their health. Bosses lose a slice of theirs.',
+  },
+  nature: {
+    name: 'NATURE RUNE', power: 'WILD VINES', key: '[', color: 0x8ae04a, glyph: '#8ae04a', fx: 'goo',
+    cooldown: 15000, damage: 5, hold: 2500, range: 200,
+    desc: 'Vines burst out of the ground, hurting mobs and holding them still.',
+  },
+  fire: {
+    name: 'FIRE RUNE', power: 'INFERNO', key: ']', color: 0xff6a1a, glyph: '#ff6a1a', fx: 'fire',
+    cooldown: 12000, damage: 5, burn: 16, balls: 10,
+    desc: 'Fireballs fly out in every direction and set mobs on fire.',
+  },
+  mind: {
+    name: 'MIND RUNE', power: 'MIND TRICK', key: '\\', color: 0xff5ad8, glyph: '#ff5ad8', fx: 'glitch',
+    cooldown: 22000, duration: 5000, damage: 4,
+    desc: 'Mobs on screen get so confused that they attack each other for 5 seconds.',
+  },
+  metal: {
+    name: 'METAL RUNE', power: 'IRON BODY', key: ';', color: 0xc0c8d0, glyph: '#c0c8d0', fx: 'spark',
+    cooldown: 22000, armor: 4, blades: 8, damage: 4,
+    desc: 'Gives you 4 armor hearts and sends saw blades flying.',
+  },
+  energy: {
+    name: 'ENERGY RUNE', power: 'OVERCHARGE', key: "'", color: 0xffe93a, glyph: '#ffe93a', fx: 'zap',
+    cooldown: 25000, duration: 7000,
+    desc: 'You attack twice as fast, and every other rune recharges 8 seconds.',
+  },
+  form: {
+    name: 'FORM RUNE', power: 'GIANT FORM', key: '`', color: 0x4ae0b0, glyph: '#4ae0b0', fx: 'amethyst',
+    cooldown: 30000, duration: 6000, damage: 8,
+    desc: 'Grow huge for 6 seconds: nothing hurts you and you squash mobs you touch.',
+  },
 };
-const RUNE_ORDER = ['earth', 'crystal', 'shadow', 'water', 'ice', 'light', 'undead', 'time', 'air'];
-// Every rune also works with a number key: 1-9 in RUNE_ORDER.
-const RUNE_DIGITS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+const RUNE_ORDER = ['earth', 'crystal', 'shadow', 'water', 'ice', 'light', 'undead', 'time', 'air',
+  'life', 'death', 'nature', 'fire', 'mind', 'metal', 'energy', 'form'];
+// The first nine runes also work with a number key, the rest with these keys.
+const RUNE_KEYS = [['ONE'], ['TWO'], ['THREE'], ['FOUR'], ['FIVE'], ['SIX'], ['SEVEN'], ['EIGHT'], ['NINE'],
+  ['MINUS', 'MINUS_FIREFOX'], ['PLUS', 'PLUS_FIREFOX'], ['OPEN_BRACKET'], ['CLOSED_BRACKET'], ['BACK_SLASH'],
+  ['SEMICOLON', 'SEMICOLON_FIREFOX'], ['QUOTES'], ['BACKTICK']];
+
+// SETTINGS can link a rune to a movement: doing that movement also casts it.
+const RUNE_LINK_MOVES = ['jump', 'attack', 'crouch'];
 
 // Items mobs sometimes drop. They work as soon as you pick them up.
 const ITEMS = {
@@ -123,6 +176,7 @@ const ITEMS = {
   frenzyPotion: { name: 'FRENZY POTION', text: 'FRENZY!', duration: 8000, color: 0xff6a3a },
   explodePotion: { name: 'EXPLODE POTION', text: 'KABOOM!', radius: 90, damage: 8, color: 0xffcd3a },
   timeApple: { name: 'TIME FREEZE APPLE', text: 'TIME FREEZE!', duration: 5000, color: 0x80e0ff },
+  lavaChicken: { name: 'LAVA CHICKEN', text: 'LAVA CHICKEN!', duration: 7000, heal: 2, color: 0xff6a00 },
 };
 const ITEM_ORDER = Object.keys(ITEMS);
 const ITEM_DROP_CHANCE = 0.1;   // per defeated mob (not bosses)
@@ -187,7 +241,7 @@ const PET_SLOTS = 4;          // pets that can come along at once (the pegasus d
 // While you ride it, hits take its hearts first. It can't be hurt while nobody
 // rides it. If its hearts run out it throws you off and rests for a while.
 const PEGASUS = {
-  name: 'Pegasus', price: 150,
+  name: 'Pegasus', price: 150, icon: 'icon_pegasus', tex: 'pegasus', anim: 'pegasus_fly', sfx: 'neigh',
   desc: 'A flying horse you can ride (P). It has 3 hearts and extra jumps.',
   hearts: 3,
   speed: 1.35,          // run speed multiplier while riding
@@ -195,15 +249,45 @@ const PEGASUS = {
   restTime: 20000,      // ms it rests after losing all its hearts
 };
 
+// Everything you can ride. You take one along at a time (pick it in the shop).
+// power: what it does while you ride it (see Pegasus.ridePower).
+const RIDES = {
+  pegasus: PEGASUS,
+  nut: {
+    name: 'Nuts', price: 120, icon: 'ride_nut1', tex: 'ride_nut', anim: 'ride_nut_anim', sfx: 'bounce', power: 'roll', every: 350,
+    desc: 'A giant nut that bowls over every mob it touches. It has 6 hearts.',
+    hearts: 6, speed: 1.15, extraJumps: 1, restTime: 20000, damage: 5,
+  },
+  banana: {
+    name: 'The Magic Banana', price: 220, icon: 'ride_banana1', tex: 'ride_banana', anim: 'ride_banana_anim', sfx: 'boomerang', power: 'banana', every: 900,
+    desc: 'Flies fast and throws magic bananas at mobs. It has 4 hearts.',
+    hearts: 4, speed: 1.55, extraJumps: 3, restTime: 20000, damage: 4,
+  },
+  bolt: {
+    name: 'Lightning Bolt', price: 320, icon: 'ride_bolt1', tex: 'ride_bolt', anim: 'ride_bolt_anim', sfx: 'zap', power: 'zap', every: 1100,
+    desc: 'The fastest ride of all. It zaps the 2 closest mobs. It has 3 hearts.',
+    hearts: 3, speed: 2, extraJumps: 2, restTime: 18000, damage: 6,
+  },
+  dragon: {
+    name: 'The Dragon', price: 500, icon: 'ride_dragon1', tex: 'ride_dragon', anim: 'ride_dragon_anim', sfx: 'bossRoar', power: 'fire', every: 800,
+    desc: 'Your own dragon! It breathes fire at mobs while you fly. It has 8 hearts.',
+    hearts: 8, speed: 1.35, extraJumps: 4, restTime: 25000, damage: 8,
+  },
+};
+const RIDE_ORDER = Object.keys(RIDES);
+
 // The trader on the map (a dark wizard). Tell him a code and he gives you
 // something that lasts forever. The statement is his clue. Rewards can be
 // turned off and on again in SETTINGS.
 const TRADER_CODES = [
-  { id: 'pets', statement: 'THIS QUESTION IS EASY', code: 'ezezez', reward: 'YOU CAN HAVE 2 MORE PETS AT ONCE (THE PEGASUS DOES NOT COUNT)' },
+  { id: 'pets', statement: 'THIS QUESTION IS EASY', code: 'ezezez', short: '2 MORE PETS AT ONCE', reward: 'YOU CAN HAVE 2 MORE PETS AT ONCE (THE PEGASUS DOES NOT COUNT)' },
   { id: 'damage', statement: 'PERFECT PASSWORD', code: 'password12345678', reward: '+10 DAMAGE WITH EVERY WEAPON' },
   { id: 'jump', statement: 'WHAT YOU SHOULD ALWAYS DO', code: 'eat your food', reward: 'YOU JUMP 10 BLOCKS HIGHER' },
   { id: 'confetti', statement: 'AMAZING YOUTUBER', code: 'v0rtrox', reward: 'MOBS POP INTO CONFETTI WHEN THEY DIE' },
-  { id: 'pegasus', statement: 'REPEAT AFTER ME', code: 'repeat after me', reward: 'RIDING THE PEGASUS GIVES YOU QUINTUPLE JUMP' },
+  { id: 'pegasus', statement: 'REPEAT AFTER ME', code: 'repeat after me', short: 'QUINTUPLE JUMP ON THE PEGASUS', reward: 'RIDING THE PEGASUS GIVES YOU QUINTUPLE JUMP' },
+  { id: 'money', statement: 'CHALLEN SAY', code: '1likefood', reward: 'DOUBLE MONEY' },
+  { id: 'food', statement: 'ILIKEFOOD', code: 'ILIKEFOOD', short: "YOU SAY 'I LIKE FOOD'", reward: "YOU SAY 'I LIKE FOOD' WHEN YOU DEFEAT A MOB" },
+  { id: 'facility', statement: 'TH_ F_CIL_TY', code: 'The facility', short: '+2 HP FOR EVERY RUNE', reward: 'EVERY RUNE YOU HAVE GIVES YOU 2 MORE HP' },
 ];
 
 // Is a trader reward unlocked and switched on?

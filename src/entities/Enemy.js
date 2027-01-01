@@ -14,7 +14,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.diff = Object.assign({}, scene.level.difficulty);
     this.diff.enemySpeed *= ENEMY_BUFF.speed;
     const boss = this.def.glow !== undefined;
-    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * (boss ? ENEMY_BUFF.bossHp : ENEMY_BUFF.mobHp));
+    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * (boss ? ENEMY_BUFF.bossHp : ENEMY_BUFF.mobHp) * scene.enemyPower());
     this.burn = null;       // afterburn: { left, every, next }
     this.stunUntil = 0;
     this.heldUntil = 0;     // frozen or stunned until this time
@@ -31,7 +31,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
   retype(type, texture) {
     this.type = type;
     this.def = ENEMIES[type];
-    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * ENEMY_BUFF.mobHp);
+    this.hp = Math.ceil((this.def.hp + (this.diff.hpBonus || 0)) * ENEMY_BUFF.mobHp * this.scene.enemyPower());
     this.setTexture(texture);
   }
 
@@ -132,6 +132,7 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.scene.fx(this.def.fx || 'bone', this.x, this.y, 14);
     this.scene.addScore(this.def.score, this.x, this.y - 10);
     this.scene.dropLoot(this);
+    this.scene.onKill(this);
     this.scene.trackDaily('kill');
     this.destroy();
   }

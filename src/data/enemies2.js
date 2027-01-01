@@ -5,6 +5,12 @@
 // Every mob and boss gets more health than its base `hp`.
 const ENEMY_BUFF = { mobHp: 1.5, bossHp: 1.4, speed: 1.1 };
 
+// From level 2 of the first story on, mobs and bosses are 10 times stronger:
+// 10 times the health, and every hit hurts one more heart. Hard mode piles
+// more on top.
+const ENEMY_POWER = { hp: 10, hurt: 1 };
+const HARD_MODE = { hp: 2, speed: 1.2, fireRate: 0.75, hurt: 1, gold: 2, xp: 2 };
+
 Object.assign(ENEMIES, {
   werewolf:    { name: 'Werewolf', hp: 6, damage: 2, speed: 42, pounceRange: 120, score: 45, coins: [2, 4], potionChance: 0.2, fx: 'bone' },
   zombie:      { name: 'Zombie', hp: 7, damage: 1, speed: 22, knockResist: 0.5, score: 35, coins: [2, 3], potionChance: 0.2, fx: 'goo' },

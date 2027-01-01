@@ -18,7 +18,7 @@ class TouchScene extends Phaser.Scene {
       ['nextWeapon', 352, 254, 13, 'WPN'],
     ];
     const state = this.registry.get('state');
-    if (Pets.hasPegasus(state)) buttons.push(['pegasus', 400, 198, 15, 'RIDE']);
+    if (Pets.ride(state)) buttons.push(['pegasus', 400, 198, 15, 'RIDE']);
     if (state && state.sandbox) buttons.push(['spawn', 352, 214, 13, 'MOB']);
     buttons.forEach(([action, x, y, r, label]) => this.makeButton(action, x, y, r, label));
 

@@ -49,11 +49,14 @@ class MapScene extends Phaser.Scene {
 
     this.infoName = pixelText(this, W / 2, 222, '', { origin: 0.5, scale: 1, tint: 0xffffff });
     this.infoSub = pixelText(this, W / 2, 234, '', { origin: 0.5, tint: 0xaaaaaa });
-    this.playButton = makeButton(this, W / 2, 252, 90, 18, 'PLAY >', () => this.play(), { tint: 0xffcd3a });
-    makeButton(this, 40, 252, 70, 18, 'MENU', () => this.leave('MenuScene'));
-    makeButton(this, 440, 252, 70, 18, 'TRADER', () => this.leave('TraderScene'));
-    pixelText(this, W / 2, 264, InputMode.ipad ? 'TAP A LEVEL, TAP IT AGAIN TO PLAY'
-      : 'ARROWS PICK  ENTER PLAY  S SHOP  T TRADER  ESC MENU', { origin: 0.5, tint: 0x7a7a8a }).setScale(0.8);
+    this.playButton = makeButton(this, W / 2, 250, 90, 16, 'PLAY >', () => this.play(), { tint: 0xffcd3a });
+    makeButton(this, 40, 250, 70, 16, 'MENU', () => this.leave('MenuScene'));
+    makeButton(this, 440, 250, 70, 16, 'TRADER', () => this.leave('TraderScene'));
+    makeButton(this, 130, 250, 80, 16, 'BACKPACK', () => this.leave('BackpackScene'));
+    this.hardButton = makeButton(this, 346, 250, 96, 16, '', () => this.toggleHard());
+    s.hard = false;
+    pixelText(this, W / 2, 266, InputMode.ipad ? 'TAP A LEVEL, TAP IT AGAIN TO PLAY'
+      : 'ARROWS PICK  ENTER PLAY  H HARD  S SHOP  B BACKPACK  T TRADER  ESC MENU', { origin: 0.5, tint: 0x7a7a8a }).setScale(0.8);
 
     const kb = this.input.keyboard;
     kb.on('keydown-LEFT', () => this.move(-1));
@@ -63,6 +66,8 @@ class MapScene extends Phaser.Scene {
     ['ENTER', 'SPACE'].forEach(k => kb.on('keydown-' + k, () => this.play()));
     kb.on('keydown-S', () => this.leave('ShopScene'));
     kb.on('keydown-T', () => this.leave('TraderScene'));
+    kb.on('keydown-B', () => this.leave('BackpackScene'));
+    kb.on('keydown-H', () => this.toggleHard());
     kb.on('keydown-ESC', () => this.leave('MenuScene'));
 
     Music.forScene(this, SONGS.menu);
@@ -122,6 +127,11 @@ class MapScene extends Phaser.Scene {
       const circle = this.add.circle(x, y, 10, color).setStrokeStyle(2, open ? 0xffffff : 0x2a2a34);
       const label = pixelText(this, x, y, done ? '*' : (open ? String(i + 1) : '?'), { origin: 0.5, tint: open ? 0x1a1c2c : 0x8a8a9a });
       if (done) label.setText(String(i + 1));
+      // A red skull-and-star ring: beaten in hard mode too.
+      if (s.hardDone.includes(lv)) {
+        circle.setStrokeStyle(3, 0xff3a3a);
+        this.items.push(this.add.image(x + 9, y - 9, 'icon_star').setTint(0xff6060).setDepth(3));
+      }
       const boss = LEVELS[lv].boss;
       if (i === st.count - 1) {
         const crown = pixelText(this, x, y - 17, 'BOSS', { origin: 0.5, tint: 0xff6060 });
@@ -150,6 +160,7 @@ class MapScene extends Phaser.Scene {
       this.infoName.setText('');
       this.infoSub.setText('');
       this.playButton.setVisible(false);
+      this.hardButton.setVisible(false);
       return;
     }
     this.hero.setVisible(true).setPosition(node.x, node.y - 18);
@@ -159,8 +170,26 @@ class MapScene extends Phaser.Scene {
     const n = this.sel - st.first + 1;
     this.infoName.setText(`LEVEL ${n}: ${lv.name}`.toUpperCase());
     const done = this.state.completed.includes(this.sel);
-    this.infoSub.setText((done ? 'FINISHED - PLAY AGAIN?   ' : '') + 'BOSS: ' + ENEMIES[lv.boss].name);
-    this.playButton.setVisible(true);
+    if (!done) this.state.hard = false;
+    const hard = this.state.hard;
+    const bosses = [lv.boss, lv.boss2].filter(Boolean).map(b => ENEMIES[b].name).join(' + ');
+    this.infoSub.setText((done ? (this.state.hardDone.includes(this.sel) ? 'HARD MODE BEATEN!  ' : 'FINISHED  ') : '') + 'BOSS: ' + bosses);
+    this.playButton.setVisible(true).setLabel(hard ? 'PLAY HARD >' : 'PLAY >');
+    this.hardButton.setVisible(true).setLabel(!done ? 'HARD: LOCKED' : hard ? 'HARD MODE: ON' : 'HARD MODE: OFF');
+    this.hardButton.text.setTint(!done ? 0x6a6a7a : hard ? 0xff6060 : 0xffffff);
+  }
+
+  // Hard mode opens for every level you have finished.
+  toggleHard() {
+    if (this.leaving || !this.storyUnlocked(this.story)) return;
+    if (!this.state.completed.includes(this.sel)) {
+      Sfx.play('error');
+      this.infoSub.setText('FINISH THIS LEVEL FIRST TO UNLOCK HARD MODE');
+      return;
+    }
+    this.state.hard = !this.state.hard;
+    Sfx.play(this.state.hard ? 'bossRoar' : 'select');
+    this.refresh();
   }
 
   move(d) {

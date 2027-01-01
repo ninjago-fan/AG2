@@ -56,6 +56,9 @@ class Player extends Phaser.Physics.Arcade.Sprite {
 
   get state() { return this.scene.state; }
 
+  // What you are riding (or would ride).
+  get ride() { return this.scene.pegasus ? this.scene.pegasus.def : PEGASUS; }
+
   canBeTargeted() { return !this.dead && !this.frozen; }
 
   stoneActive(time) { return time < this.stoneUntil; }
@@ -106,7 +109,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
     if (time < this.reversedUntil) move = -move;
     if (time >= this.stunUntil) {
       const speed = (PLAYER_CFG.runSpeed + bonus.speed) * (this.crouching ? PLAYER_CFG.crouchSpeed : 1)
-        * (this.riding ? PEGASUS.speed : 1) * (time < this.slowUntil ? 0.5 : 1);
+        * (this.riding ? this.ride.speed : 1) * (time < this.slowUntil ? 0.5 : 1);
       let pull = 0;
       if (time < this.pullUntil && this.pullFrom && this.pullFrom.active) pull = Math.sign(this.pullFrom.x - this.x) * 70;
       body.setVelocityX(move * speed + pull);
@@ -126,6 +129,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
         this.scene.fx('spark', this.x, body.bottom, 6);
         Sfx.play(this.riding ? 'boomerang' : 'doubleJump');
         this.scene.trackDaily('jump');
+        this.scene.linkedRune('jump');
       } else {
         this.jumpPressedAt = time;
       }
@@ -139,6 +143,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
       this.jumping = true;
       Sfx.play('jump');
       this.scene.trackDaily('jump');
+      this.scene.linkedRune('jump');
     }
     if (this.jumping && !ctl.down('up') && body.velocity.y < 0) {
       body.setVelocityY(body.velocity.y * PLAYER_CFG.jumpCut);
@@ -161,7 +166,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
   // Riding the pegasus gives extra jumps (two more with the trader's reward).
   maxJumps() {
     if (!this.riding) return GameState.maxJumps(this.state);
-    return GameState.maxJumps(this.state) + PEGASUS.extraJumps + (hasReward('pegasus') ? 2 : 0);
+    return GameState.maxJumps(this.state) + this.ride.extraJumps + (hasReward('pegasus') && this.ride === PEGASUS ? 2 : 0);
   }
 
   // Shield potion bubble; it blinks when it's about to pop.
@@ -195,6 +200,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
     this.crouching = on;
     if (on) this.body.setSize(8, 9).setOffset(2, 6 + PLAYER_PAD);
     else this.body.setSize(8, 14).setOffset(2, 1 + PLAYER_PAD);
+    if (on) this.scene.linkedRune('crouch');
   }
 
   startDash(time, ctl, onFloor) {
@@ -246,6 +252,7 @@ class Player extends Phaser.Physics.Arcade.Sprite {
     if (w.style === 'melee') this.scene.startMelee(w, damage);
     else this.scene.fireWeapon(w, damage);
     Sfx.play(w.sfx);
+    this.scene.linkedRune('attack');
   }
 
   showFrame(onFloor, moving, time) {

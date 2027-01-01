@@ -10,7 +10,7 @@ class SandboxScene extends Phaser.Scene {
     this.leaving = false;
     // Keep the sandbox run between levels (shop changes, god mode).
     const cur = this.registry.get('state');
-    this.sb = cur && cur.sandbox ? cur : GameState.sandbox(0);
+    this.sb = cur && cur.sandbox && !cur.custom ? cur : GameState.sandbox(0);
     this.index = this.sb.level || 0;
     this.top = 0;
     this.rows = [];
@@ -30,9 +30,10 @@ class SandboxScene extends Phaser.Scene {
 
     this.godButton = makeButton(this, 395, 70, 150, 20, '', () => this.toggleGod());
     makeButton(this, 395, 98, 150, 20, 'SHOP (FREE GOLD)', () => this.go('ShopScene'));
-    makeButton(this, 395, 126, 150, 20, 'PLAY >', () => this.play(), { tint: 0xffcd3a });
-    makeButton(this, 395, 154, 150, 20, 'BACK TO MENU', () => this.go('MenuScene', true));
-    pixelText(this, 395, 176, 'IN A LEVEL:', { origin: [0.5, 0], tint: 0x9a9a9a });
+    this.hardButton = makeButton(this, 395, 124, 150, 18, '', () => { this.sb.hard = !this.sb.hard; Sfx.play('select'); this.refresh(); });
+    makeButton(this, 395, 146, 150, 18, 'PLAY >', () => this.play(), { tint: 0xffcd3a });
+    makeButton(this, 395, 167, 150, 16, 'BACK TO MENU', () => this.go('MenuScene', true));
+    pixelText(this, 395, 178, 'IN A LEVEL:', { origin: [0.5, 0], tint: 0x9a9a9a });
     pixelText(this, 395, 188, InputMode.ipad ? 'TAP MOB TO SPAWN A MOB' : 'Y SPAWNS A MOB', { origin: [0.5, 0], tint: 0xffffff });
     pixelText(this, 395, 200, 'NOTHING IS SAVED HERE', { origin: [0.5, 0], tint: 0x9a9a9a });
     pixelText(this, W / 2, 252, InputMode.ipad ? 'TAP A LEVEL, TAP AGAIN TO PLAY' : 'UP/DOWN PICK  ENTER PLAY  G GOD MODE  ESC MENU', { origin: 0.5, tint: 0x8a8a9a });
@@ -66,6 +67,7 @@ class SandboxScene extends Phaser.Scene {
     }
     this.highlight.setY(this.rowY(this.index - this.top));
     this.godButton.setLabel('GOD MODE: ' + (this.sb.god ? 'ON' : 'OFF'));
+    this.hardButton.setLabel('HARD MODE: ' + (this.sb.hard ? 'ON' : 'OFF'));
   }
 
   move(d) {
