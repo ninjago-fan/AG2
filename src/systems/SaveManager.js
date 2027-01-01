@@ -268,6 +268,7 @@ const Profile = {
       }),
       runeLinks: RUNE_LINK_MOVES.reduce((o, m) => { o[m] = d.runeLinks && RUNES[d.runeLinks[m]] ? d.runeLinks[m] : null; return o; }, {}),
       myLevels: Array.isArray(d.myLevels) ? d.myLevels : [],
+      friendCode: typeof d.friendCode === 'string' ? d.friendCode : '',
       chatName: typeof d.chatName === 'string' ? d.chatName : '',
       shaders: d.shaders !== false,
       controls: d.controls === 'ipad' ? 'ipad' : 'computer',

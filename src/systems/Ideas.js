@@ -3,10 +3,10 @@
 //   GET  <server>/api/ideas            -> { ideas: [{ id, name, text, link, song, time }] }
 //   POST <server>/api/ideas            <- { name, text, link, song }
 //   GET  <server>/api/song?id=<id>     -> the song
-// To let everyone in the world use the same chat, put serve.js on a web host
-// and write its address here, for example 'https://my-ag1-server.example.com'.
+// To let everyone in the world use the same chat and leaderboard, put the server online (see
+// server/README.md) and write its address here, without a / at the end.
 // Left empty, the game asks the computer it was loaded from.
-const IDEAS_SERVER = '';
+const ONLINE_SERVER = 'https://ag1-ideas.5cs.workers.dev';
 
 const Ideas = {
   KEY: 'ag1-ideas-v1',      // ideas waiting to be sent
@@ -14,7 +14,7 @@ const Ideas = {
   online: null,           // null: not asked yet
   songs: {},
 
-  get url() { return IDEAS_SERVER || (location.protocol.startsWith('http') ? location.origin : ''); },
+  get url() { return ONLINE_SERVER || (location.protocol.startsWith('http') ? location.origin : ''); },
 
   waiting() {
     try { const d = JSON.parse(localStorage.getItem(this.KEY)); return Array.isArray(d) ? d : []; } catch (e) { return []; }
